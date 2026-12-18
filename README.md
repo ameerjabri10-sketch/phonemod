@@ -38,7 +38,7 @@ Testing with offline/cracked launcher accounts: `ALLOW_UNVERIFIED=1 npm start` (
 Download the jar from the Actions tab (artifact `phonemod-jar`) or build it yourself:
 
 ```
-./gradlew build      # Windows: gradlew.bat build   (needs Java 21)
+./gradlew build      # Windows: gradlew.bat build   (needs Java 25 to run Gradle; the mod targets Java 21)
 ```
 
 Put `build/libs/phonemod-<version>.jar` (not the `-sources` one) into `.minecraft/mods` together with **Fabric API** for 1.21.11.
