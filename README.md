@@ -18,17 +18,26 @@ A **client-side** Fabric mod for Minecraft **1.21.11**. Press a key, a phone pop
 
 The relay only matches callers and forwards audio/video. It checks every player with Minecraft's session server (the same check game servers use), so nobody can pretend to be someone else. Everyone who wants to call each other needs the mod **and** must use the same server URL.
 
-## 1. Run the server
+## 1. Put the call server online
 
-Needs Node 18+.
+The mod jar alone cannot connect calls. You and your friend need one shared call server; it is separate from your Minecraft server.
 
-```
+To deploy it on Render without using a command prompt:
+
+1. Sign in to [Render](https://render.com/) and choose **New + > Blueprint**.
+2. Connect this GitHub repository and select the branch containing `render.yaml`.
+3. Choose **Apply** to create the `phonemod-relay` service. Keep `ALLOW_UNVERIFIED` unset.
+4. When Render says the service is live, copy its address, such as `https://phonemod-relay-example.onrender.com`. In both players' `config/phonemod.json`, set `serverUrl` to the same address with `wss://` instead of `https://`, for example `wss://phonemod-relay-example.onrender.com`, then restart Minecraft.
+
+Render's free service may take a short time to wake up after being idle. Both players can stay in any Minecraft world or server; this service only relays calls.
+
+Alternatively, run the server locally (Node 18+):
+
+```sh
 cd server
 npm install
-npm start            # listens on :8080
+npm start
 ```
-
-Host it anywhere that runs Node or Docker (a cheap VPS, Fly.io, Render, Railway...). A `Dockerfile` is included. For anything beyond your own PC put it behind **wss://** (HTTPS), e.g. through your host's TLS or a reverse proxy.
 
 Testing with offline/cracked launcher accounts: `ALLOW_UNVERIFIED=1 npm start` (never use that on a public server).
 `npm test` runs an automated end-to-end test of the call flow.
