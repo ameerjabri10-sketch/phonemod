@@ -1,0 +1,10 @@
+{
+  "name": "phonemod-server",
+  "version": "0.1.0",
+  "description": "Signaling + relay server for the Phone Mod Minecraft mod",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test/test.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" },
+  "license": "MIT"
+}

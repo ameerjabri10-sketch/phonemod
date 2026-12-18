@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "phonemod",
+  "version": "${version}",
+  "name": "Phone Mod",
+  "description": "Pull out a phone and call other players by username, even across servers. Client-side only.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.phonemod.PhoneModClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
