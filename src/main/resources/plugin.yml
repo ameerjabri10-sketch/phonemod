@@ -1,0 +1,15 @@
+name: CapturePoints
+version: '1.0.0'
+main: dev.capturepoints.CapturePointsPlugin
+api-version: '1.21.11'
+description: Team capture point event (up to 9 zones, 3 open at a time).
+
+commands:
+  capturepoint:
+    description: Capture point event and team commands.
+    usage: /capturepoint <team|start|stop|setpoint|status>
+
+permissions:
+  capturepoints.admin:
+    description: Start/stop the event and place capture points.
+    default: op

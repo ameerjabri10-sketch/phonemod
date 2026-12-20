@@ -1,0 +1,20 @@
+# Seconds a team must stand alone in a zone to take control of it.
+control-seconds: 30
+
+# Seconds the capturing phase takes (0 -> 100%).
+capture-seconds: 30
+
+# Amount announced in chat when a team captures a point.
+reward: 50.0
+
+# How many points are open at once.
+simultaneous-points: 3
+
+# Maximum number of points that can be configured.
+max-points: 9
+
+# Default zone radius (blocks) for /capturepoint setpoint.
+default-radius: 8
+
+# Can teammates hurt each other?
+friendly-fire: false
