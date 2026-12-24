@@ -11,6 +11,11 @@ final class Cornucopia {
 
     /** c is the block the admin stands in; the floor is one below. */
     static void build(Location c, int arena) {
+        World w = c.getWorld();
+        int cx = c.getBlockX();
+        int fy = c.getBlockY() - 1;
+        int cz = c.getBlockZ();
+
         // round plaza with rings, cleared air above
         for (int x = -ARENA_RADIUS; x <= ARENA_RADIUS; x++)
             for (int z = -ARENA_RADIUS; z <= ARENA_RADIUS; z++) {
