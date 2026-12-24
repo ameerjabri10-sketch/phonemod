@@ -5,7 +5,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 ## Build and install
 
 Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.2.jar` to the server's `plugins` directory.
+`target/HungerGames-1.3.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -24,3 +24,5 @@ Maven needs access to the PaperMC repository to resolve the Paper API dependency
 
 ## Arenas
 Add 1, 2 or 3 to build, setspawn, start, structures and destroy (default 1). Keep arenas 350+ blocks apart.
+
+15 structure designs; the number built is border-start x 6 / 500 (500 wide = 6).

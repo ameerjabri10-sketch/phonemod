@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 
-/** Six loot structures at random spots. The old terrain is saved to a file so /hg destroy can put it back. */
+/** Loot structures picked from 15 designs, placed at random spots. The old terrain is saved to a file so /hg destroy can put it back. */
 final class Structures {
     private final World w;
     private final Random random = new Random();
@@ -27,20 +27,27 @@ final class Structures {
     static String build(Location c, Location lobby, double borderSize, File backup) throws IOException {
         Structures s = new Structures(c.getWorld());
         String[] names = {"Castle", "Wizard Tower", "Village", "Temple", "Pirate Ship", "Giant Tree",
-                "Lighthouse", "Barn", "Blacksmith", "Ruins"};
-        int[] radius = {20, 10, 18, 18, 17, 13, 9, 12, 11, 15};
+                "Lighthouse", "Barn", "Blacksmith", "Ruins",
+                "Windmill", "Igloo", "Mushroom House", "Colosseum", "Greenhouse"};
+        int[] radius = {20, 10, 18, 18, 17, 13, 9, 12, 11, 15, 12, 10, 12, 17, 11};
         Runnable[] makers = {s::castle, s::wizardTower, s::village, s::temple, s::ship, s::tree,
-                s::lighthouse, s::barn, s::blacksmith, s::ruins};
+                s::lighthouse, s::barn, s::blacksmith, s::ruins,
+                s::windmill, s::igloo, s::mushroom, s::colosseum, s::greenhouse};
         List<int[]> used = new ArrayList<>(); // x, z, radius
-        used.add(new int[]{c.getBlockX(), c.getBlockZ(), 36});
+        used.add(new int[]{c.getBlockX(), c.getBlockZ(), 58});
         if (lobby != null && lobby.getWorld().equals(c.getWorld()))
             used.add(new int[]{lobby.getBlockX(), lobby.getBlockZ(), 22});
-        double max = Math.max(90, borderSize / 2 - 20);
+        double max = Math.max(75, borderSize / 2 - 20);
         StringBuilder report = new StringBuilder();
-        for (int i = 0; i < names.length; i++) {
+        // 6 structures for a 500 wide border, 3 for 250, and so on
+        int count = (int) Math.max(1, Math.min(names.length, Math.round(borderSize * 6 / 500)));
+        List<Integer> order = new ArrayList<>();
+        for (int n = 0; n < names.length; n++) order.add(n);
+        Collections.shuffle(order, s.random);
+        for (int i : order.subList(0, count)) {
             for (int attempt = 0; attempt < 300; attempt++) {
                 double angle = s.random.nextDouble() * Math.PI * 2;
-                double dist = 55 + s.random.nextDouble() * (max - 55);
+                double dist = 70 + s.random.nextDouble() * (max - 70);
                 int x = c.getBlockX() + (int) (Math.cos(angle) * dist);
                 int z = c.getBlockZ() + (int) (Math.sin(angle) * dist);
                 int r = radius[i];
@@ -172,6 +179,102 @@ final class Structures {
     }
 
     // ---- the structures ----
+
+    private void windmill() {
+        disc(0, 0, 0, 8, -1, Material.COARSE_DIRT, Material.GRAVEL);
+        for (int y = 1; y <= 20; y++)
+            disc(0, y, 0, y < 10 ? 6 : 5, y < 10 ? 5 : 4, Material.COBBLESTONE, Material.STONE_BRICKS);
+        door(0, 6, true);
+        disc(0, 9, 0, 5, -1, Material.SPRUCE_PLANKS);
+        disc(0, 17, 0, 4, -1, Material.SPRUCE_PLANKS);
+        stairs(0, 0, 17, Material.OAK_PLANKS, Material.STRIPPED_OAK_LOG);
+        cone(0, 21, 0, 6, Material.DARK_OAK_PLANKS);
+        for (int i = -10; i <= 10; i++) { // four sails in an X
+            set(i, 16 + i, -7, Material.OAK_PLANKS);
+            set(i, 16 - i, -7, Material.OAK_PLANKS);
+            if (Math.abs(i) > 3) {
+                box(i, 17 + i, -7, i, 18 + i, -7, Material.WHITE_WOOL);
+                box(i, 14 - i, -7, i, 15 - i, -7, Material.WHITE_WOOL);
+            }
+        }
+        for (int y : new int[]{1, 10, 18}) {
+            chest(3, y, 0);
+            barrel(-3, y, 0);
+        }
+    }
+
+    private void igloo() {
+        disc(0, 0, 0, 10, -1, Material.SNOW_BLOCK);
+        for (int y = 1; y <= 7; y++) {
+            double r = Math.sqrt(64 - (y - 1) * (y - 1));
+            disc(0, y, 0, r, y == 7 ? -1 : r - 1.6, Material.SNOW_BLOCK, Material.PACKED_ICE);
+        }
+        door(0, 8, true);
+        door(0, 7, true);
+        door(0, 6, true);
+        for (int x : new int[]{-4, 4}) {
+            chest(x, 1, -3);
+            barrel(x, 1, 2);
+            chest(x, 1, 0);
+        }
+        set(0, 1, -4, Material.CRAFTING_TABLE);
+        lamp(0, 1, 0);
+    }
+
+    private void mushroom() {
+        disc(0, 0, 0, 10, -1, Material.MYCELIUM);
+        for (int y = 1; y <= 12; y++) disc(0, y, 0, 5, 3.8, Material.MUSHROOM_STEM);
+        door(0, 5, true);
+        door(0, 4, true);
+        disc(0, 8, 0, 4, -1, Material.BIRCH_PLANKS);
+        stairs(0, 0, 8, Material.BIRCH_PLANKS, Material.MUSHROOM_STEM);
+        for (int i = 0; i <= 6; i++)
+            disc(0, 13 + i, 0, 11 - i * 1.4, i == 6 ? -1 : 8 - i * 1.4,
+                    Material.RED_MUSHROOM_BLOCK, Material.WHITE_WOOL);
+        disc(0, 13, 0, 9, 4, Material.BROWN_MUSHROOM_BLOCK);
+        for (int y : new int[]{1, 9}) {
+            chest(3, y, 0);
+            barrel(-3, y, 0);
+            chest(0, y, -3);
+        }
+        lamp(0, 9, 3);
+    }
+
+    private void colosseum() {
+        disc(0, 0, 0, 16, -1, Material.SAND);
+        for (int tier = 0; tier < 4; tier++)
+            for (int y = 1; y <= 2 + tier * 2; y++)
+                disc(0, y, 0, 13 + tier, 12 + tier, Material.SMOOTH_SANDSTONE, Material.CUT_SANDSTONE);
+        door(0, 13, true); door(0, -13, true); door(13, 0, false); door(-13, 0, false);
+        for (int i = 14; i <= 16; i++) { door(0, i, true); door(0, -i, true); door(i, 0, false); door(-i, 0, false); }
+        for (int[] p : new int[][]{{6, 6}, {-6, 6}, {6, -6}, {-6, -6}}) {
+            box(p[0], 1, p[1], p[0], 5, p[1], Material.QUARTZ_PILLAR);
+            set(p[0], 6, p[1], Material.GLOWSTONE);
+            chest(p[0] + 1, 1, p[1]);
+            barrel(p[0], 1, p[1] + 1);
+        }
+    }
+
+    private void greenhouse() {
+        box(-9, 0, -7, 9, 0, 7, Material.DIRT_PATH);
+        for (int x = -8; x <= 8; x++)
+            for (int z = -6; z <= 6; z++) {
+                boolean edge = Math.abs(x) == 8 || Math.abs(z) == 6;
+                if (edge) box(x, 1, z, x, 5, z, x % 4 == 0 ? Material.IRON_BLOCK : Material.GLASS);
+                set(x, 6, z, x % 4 == 0 ? Material.IRON_BLOCK : Material.LIME_STAINED_GLASS);
+            }
+        door(0, 6, true);
+        door(0, -6, true);
+        for (int x : new int[]{-5, 5}) {
+            box(x, 1, -4, x, 1, 4, Material.MOSS_BLOCK);
+            for (int z = -4; z <= 4; z += 2) data(x, 2, z, "minecraft:oak_leaves[persistent=true]");
+        }
+        for (int z : new int[]{-4, 0, 4}) {
+            chest(-7, 1, z);
+            barrel(7, 1, z);
+        }
+        lamp(0, 1, 0);
+    }
 
     private void lighthouse() {
         disc(0, 0, 0, 8, -1, Material.STONE, Material.ANDESITE, Material.COBBLESTONE);

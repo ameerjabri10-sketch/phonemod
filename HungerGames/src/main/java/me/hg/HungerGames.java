@@ -44,6 +44,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private final Menus menus = new Menus(this, () -> state == State.IDLE);
 
     private final Lobby lobby = new Lobby(this);
+    private ArenaGuard guard;
 
     void setDuos(boolean value) {
         getConfig().set("duos", value);
@@ -61,6 +62,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(map, this);
         getServer().getPluginManager().registerEvents(lobby, this);
+        guard = new ArenaGuard(this);
+        getServer().getPluginManager().registerEvents(guard, this);
         getServer().getPluginManager().registerEvents(menus, this);
         getServer().getPluginManager().registerEvents(new SmeltersPickaxe(this), this);
         Bukkit.addRecipe(SmeltersPickaxe.recipe(this));
@@ -272,6 +275,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
                     try { Glow.send(a, b, false); } catch (ReflectiveOperationException ignored) {}
         state = State.IDLE;
         alive.clear();
+        guard.clear();
         map.restore(center.getWorld());
         WorldBorder border = center.getWorld().getWorldBorder();
         border.setCenter(oldBorderCenter);
