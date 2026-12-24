@@ -16,6 +16,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -421,29 +422,30 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
     }
 
-    // Let active players open match containers even when a region plugin cancels the click.
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void reopenArenaChestForPlayers(PlayerInteractEvent e) {
-        Player player = e.getPlayer();
-        if (!e.isCancelled() || state != State.RUNNING || e.getHand() != EquipmentSlot.HAND
-                || e.getAction() != Action.RIGHT_CLICK_BLOCK || !alive.contains(player.getUniqueId())
-                || e.getClickedBlock() == null || center == null) return;
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void allowArenaChestClick(PlayerInteractEvent e) {
+        if (state != State.RUNNING || e.getHand() != EquipmentSlot.HAND
+                || e.getAction() != Action.RIGHT_CLICK_BLOCK || !alive.contains(e.getPlayer().getUniqueId())
+                || e.getClickedBlock() == null || !isArenaContainer(e.getClickedBlock().getLocation())) return;
+        if (e.getClickedBlock().getType() == Material.CHEST || e.getClickedBlock().getType() == Material.BARREL) {
+            e.setCancelled(false);
+            e.setUseInteractedBlock(org.bukkit.event.Event.Result.ALLOW);
+        }
+    }
 
-        Location chestLocation = e.getClickedBlock().getLocation();
-        if (!chestLocation.getWorld().equals(center.getWorld())
-                || chestLocation.distanceSquared(center)
-                > Math.pow(getConfig().getDouble("border-start") / 2 + 25, 2)) return;
-        if (!(e.getClickedBlock().getState(false) instanceof Container container)
-                || (container.getType() != Material.CHEST && container.getType() != Material.BARREL)) return;
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void allowArenaChestInventory(InventoryOpenEvent e) {
+        if (!(e.getPlayer() instanceof Player player) || state != State.RUNNING
+                || !alive.contains(player.getUniqueId()) || e.getInventory().getLocation() == null
+                || !isArenaContainer(e.getInventory().getLocation())) return;
+        Material type = e.getInventory().getLocation().getBlock().getType();
+        if (type == Material.CHEST || type == Material.BARREL) e.setCancelled(false);
+    }
 
-        Bukkit.getScheduler().runTask(this, () -> {
-            if (state != State.RUNNING || !player.isOnline() || !alive.contains(player.getUniqueId())) return;
-            org.bukkit.block.Block block = chestLocation.getBlock();
-            if (block.getState(false) instanceof Container chest
-                    && (chest.getType() == Material.CHEST || chest.getType() == Material.BARREL)) {
-                player.openInventory(chest.getInventory());
-            }
-        });
+    private boolean isArenaContainer(Location location) {
+        return center != null && location.getWorld().equals(center.getWorld())
+                && location.distanceSquared(center)
+                <= Math.pow(getConfig().getDouble("border-start") / 2 + 25, 2);
     }
 
     private void twist() {
