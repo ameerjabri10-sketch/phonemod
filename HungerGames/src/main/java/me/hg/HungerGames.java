@@ -10,12 +10,14 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -417,6 +419,31 @@ public final class HungerGames extends JavaPlugin implements Listener {
                 && filled.add(box.getLocation())) {
             fill(box.getInventory(), box.getLocation().distance(center) <= 12);
         }
+    }
+
+    // Let active players open match containers even when a region plugin cancels the click.
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void reopenArenaChestForPlayers(PlayerInteractEvent e) {
+        Player player = e.getPlayer();
+        if (!e.isCancelled() || state != State.RUNNING || e.getHand() != EquipmentSlot.HAND
+                || e.getAction() != Action.RIGHT_CLICK_BLOCK || !alive.contains(player.getUniqueId())
+                || e.getClickedBlock() == null || center == null) return;
+
+        Location chestLocation = e.getClickedBlock().getLocation();
+        if (!chestLocation.getWorld().equals(center.getWorld())
+                || chestLocation.distanceSquared(center)
+                > Math.pow(getConfig().getDouble("border-start") / 2 + 25, 2)) return;
+        if (!(e.getClickedBlock().getState(false) instanceof Container container)
+                || (container.getType() != Material.CHEST && container.getType() != Material.BARREL)) return;
+
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (state != State.RUNNING || !player.isOnline() || !alive.contains(player.getUniqueId())) return;
+            org.bukkit.block.Block block = chestLocation.getBlock();
+            if (block.getState(false) instanceof Container chest
+                    && (chest.getType() == Material.CHEST || chest.getType() == Material.BARREL)) {
+                player.openInventory(chest.getInventory());
+            }
+        });
     }
 
     private void twist() {
