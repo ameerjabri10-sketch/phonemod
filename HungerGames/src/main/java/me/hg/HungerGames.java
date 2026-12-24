@@ -10,15 +10,12 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.*;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -100,7 +97,9 @@ public final class HungerGames extends JavaPlugin implements Listener {
             return true;
         }
         if (sub.equals("start")) {
-            start(sender);
+            int n = arena(args);
+            if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
+            start(sender, n);
             return true;
         }
         if (sub.equals("lobby")) {
@@ -113,7 +112,10 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
         if (sub.equals("structures") || sub.equals("destroy")) {
             if (state != State.IDLE) return fail(sender, "Stop the game first.");
-            java.io.File backup = new java.io.File(getDataFolder(), "structures-backup.txt");
+            int n = arena(args);
+            if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
+            java.io.File backup = new java.io.File(getDataFolder(),
+                    n == 1 ? "structures-backup.txt" : "structures-backup-" + n + ".txt");
             try {
                 if (sub.equals("destroy")) {
                     if (!backup.exists()) return fail(sender, "There are no saved structures to destroy.");
@@ -122,7 +124,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
                     return true;
                 }
                 if (backup.exists()) return fail(sender, "Run /hg destroy first.");
-                Location middle = getConfig().getLocation("center");
+                Location middle = getConfig().getLocation(key(n));
                 if (middle == null) return fail(sender, "Use /hg build or /hg setspawn first.");
                 sender.sendMessage(Structures.build(middle, lobby.spawn(),
                         getConfig().getDouble("border-start"), backup));
@@ -136,11 +138,18 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (!(sender instanceof Player p)) return fail(sender, "Run this in game.");
         if (state != State.IDLE) return fail(sender, "Stop the game first.");
         Location l = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
-        getConfig().set("center", l);
+        int n = arena(args);
+        if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
+        for (int other = 1; other <= 3; other++) {
+            Location o = getConfig().getLocation(key(other));
+            if (other != n && o != null && o.getWorld().equals(l.getWorld()) && o.distance(l) < 350)
+                return fail(sender, "Too close to arena " + other + ". Move at least 350 blocks away.");
+        }
+        getConfig().set(key(n), l);
         saveConfig();
         if (sub.equals("build")) {
-            Cornucopia.build(l);
-            p.teleport(l.clone().add(0, 0, 11));
+            Cornucopia.build(l, n);
+            p.teleport(l.clone().add(0, 0, 24));
         }
         sender.sendMessage("Arena center saved" + (sub.equals("build") ? " and cornucopia built." : "."));
         return true;
@@ -151,10 +160,18 @@ public final class HungerGames extends JavaPlugin implements Listener {
         return true;
     }
 
-    private void start(CommandSender sender) {
+    private int arena(String[] args) {
+        if (args.length < 2) return 1;
+        return args[1].matches("[1-3]") ? Integer.parseInt(args[1]) : 0;
+    }
+
+    /** Arena 1 keeps the old config key, so an arena you already built still works. */
+    private String key(int n) { return n == 1 ? "center" : "center" + n; }
+
+    private void start(CommandSender sender, int n) {
         if (state != State.IDLE) { fail(sender, "A game is already running."); return; }
-        center = getConfig().getLocation("center");
-        if (center == null) { fail(sender, "Use /hg build or /hg setspawn first."); return; }
+        center = getConfig().getLocation(key(n));
+        if (center == null) { fail(sender, "Arena " + n + " isn't set. Use /hg build " + n + " first."); return; }
         List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
         players.removeIf(p -> p.getGameMode() == GameMode.SPECTATOR || p.isDead());
         if (players.size() < 2 || players.size() > Cornucopia.PEDESTALS) {
@@ -202,7 +219,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
             seconds = 0;
             title("GO!", "PvP is off for " + getConfig().getInt("grace-seconds") + "s", NamedTextColor.GREEN);
             sound(Sound.ENTITY_ENDER_DRAGON_GROWL);
-            center.getWorld().getWorldBorder().setSize(getConfig().getDouble("border-end"),
+            center.getWorld().getWorldBorder().setSize(Math.max(getConfig().getDouble("border-end"), Cornucopia.PEDESTAL_RADIUS * 2 + 6),
                     getConfig().getLong("border-shrink-seconds"));
             return;
         }
@@ -268,7 +285,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private void sendHome(Player p) {
         Location waiting = lobby.spawn();
         clean(p, waiting != null ? GameMode.ADVENTURE : GameMode.SURVIVAL);
-        p.teleport(waiting != null ? waiting : center.clone().add(0, 0, 11));
+        p.teleport(waiting != null ? waiting : center.clone().add(0, 0, 24));
         needsReset.remove(p.getUniqueId());
     }
 
@@ -418,34 +435,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (e.getClickedBlock().getState(false) instanceof Container box
                 && (box.getType() == Material.CHEST || box.getType() == Material.BARREL)
                 && filled.add(box.getLocation())) {
-            fill(box.getInventory(), box.getLocation().distance(center) <= 12);
+            fill(box.getInventory(), box.getLocation().distance(center) <= 24);
         }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void allowArenaChestClick(PlayerInteractEvent e) {
-        if (state != State.RUNNING || e.getHand() != EquipmentSlot.HAND
-                || e.getAction() != Action.RIGHT_CLICK_BLOCK || !alive.contains(e.getPlayer().getUniqueId())
-                || e.getClickedBlock() == null || !isArenaContainer(e.getClickedBlock().getLocation())) return;
-        if (e.getClickedBlock().getType() == Material.CHEST || e.getClickedBlock().getType() == Material.BARREL) {
-            e.setCancelled(false);
-            e.setUseInteractedBlock(org.bukkit.event.Event.Result.ALLOW);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void allowArenaChestInventory(InventoryOpenEvent e) {
-        if (!(e.getPlayer() instanceof Player player) || state != State.RUNNING
-                || !alive.contains(player.getUniqueId()) || e.getInventory().getLocation() == null
-                || !isArenaContainer(e.getInventory().getLocation())) return;
-        Material type = e.getInventory().getLocation().getBlock().getType();
-        if (type == Material.CHEST || type == Material.BARREL) e.setCancelled(false);
-    }
-
-    private boolean isArenaContainer(Location location) {
-        return center != null && location.getWorld().equals(center.getWorld())
-                && location.distanceSquared(center)
-                <= Math.pow(getConfig().getDouble("border-start") / 2 + 25, 2);
     }
 
     private void twist() {
@@ -516,13 +507,14 @@ public final class HungerGames extends JavaPlugin implements Listener {
         String[] table = good
                 ? new String[]{"IRON_SWORD:1", "DIAMOND_SWORD:1", "IRON_AXE:1", "BOW:1", "CROSSBOW:1", "ARROW:8",
                         "IRON_HELMET:1", "IRON_CHESTPLATE:1", "IRON_LEGGINGS:1", "IRON_BOOTS:1", "SHIELD:1",
-                        "GOLDEN_APPLE:1", "COOKED_BEEF:6", "ENDER_PEARL:1"}
-                : new String[]{"WOODEN_SWORD:1", "STONE_SWORD:1", "STONE_AXE:1", "BOW:1", "ARROW:4", "BREAD:3",
-                        "APPLE:3", "LEATHER_HELMET:1", "LEATHER_CHESTPLATE:1", "CHAINMAIL_BOOTS:1",
-                        "FISHING_ROD:1", "COBWEB:2", "SNOWBALL:8", "COOKED_CHICKEN:2",
+                        "GOLDEN_APPLE:1", "COOKED_BEEF:6", "ENDER_PEARL:1", "WATER_BUCKET:1"}
+                : new String[]{"IRON_SWORD:1", "DIAMOND_SWORD:1", "IRON_AXE:1", "BOW:1", "CROSSBOW:1", "ARROW:12",
+                        "IRON_CHESTPLATE:1", "IRON_LEGGINGS:1", "DIAMOND_HELMET:1", "DIAMOND_BOOTS:1", "SHIELD:1",
+                        "GOLDEN_APPLE:2", "ENDER_PEARL:2", "COOKED_BEEF:8", "WATER_BUCKET:1",
+                                                "COBWEB:4",
                         "COAL:3", "RAW_IRON:2", "STICK:2", "CRAFTING_TABLE:1"};
         inv.clear();
-        int rolls = 3 + random.nextInt(3);
+        int rolls = (good ? 3 : 5) + random.nextInt(3);
         for (int i = 0; i < rolls; i++) {
             String[] entry = table[random.nextInt(table.length)].split(":");
             inv.setItem(random.nextInt(inv.getSize()),

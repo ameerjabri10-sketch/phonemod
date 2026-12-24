@@ -36,7 +36,7 @@ final class Menus implements Listener {
             new Setting(11, Material.SHIELD, "grace-seconds", "Grace period (s)", 15, 0, 300),
             new Setting(12, Material.CHEST, "refill-after-seconds", "Chest refill at (s)", 60, 60, 1800),
             new Setting(13, Material.MAP, "border-start", "Border start size", 50, 100, 1000),
-            new Setting(14, Material.IRON_BARS, "border-end", "Border end size", 5, 20, 100),
+            new Setting(14, Material.IRON_BARS, "border-end", "Border end size", 5, 65, 150),
             new Setting(15, Material.COMPASS, "border-shrink-seconds", "Deathmatch at (s)", 60, 60, 3600),
             new Setting(22, Material.DIAMOND_ORE, "ore-multiplier", "Ore drop multiplier", 1, 1, 10),
             new Setting(21, Material.ENDER_CHEST, "supply-drop-seconds", "Supply drop every (s), 0 = off", 30, 0, 900),

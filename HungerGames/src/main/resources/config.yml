@@ -2,7 +2,7 @@ countdown-seconds: 15
 grace-seconds: 45
 refill-after-seconds: 420
 border-start: 300
-border-end: 40
+border-end: 70
 border-shrink-seconds: 720
 duos: false
 ore-multiplier: 3
