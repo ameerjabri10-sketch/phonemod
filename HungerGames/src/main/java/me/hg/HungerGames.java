@@ -45,6 +45,42 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     private final Lobby lobby = new Lobby(this);
     private ArenaGuard guard;
+    private final Vote vote = new Vote(this);
+    private boolean shields = true;
+    private int gear = 1; // 0 basic, 1 normal, 2 OP
+
+    private void openVote(CommandSender sender, int fixedMap) {
+        if (state != State.IDLE || vote.running()) { fail(sender, "A game or vote is already running."); return; }
+        Set<Integer> maps = new TreeSet<>();
+        for (int n = 1; n <= 3; n++) if (getConfig().getLocation(key(n)) != null) maps.add(n);
+        if (maps.isEmpty() || (fixedMap != 0 && !maps.contains(fixedMap))) {
+            fail(sender, "That arena isn't set. Use /hg build first.");
+            return;
+        }
+        long ready = Bukkit.getOnlinePlayers().stream().filter(p -> p.getGameMode() != GameMode.SPECTATOR).count();
+        if (ready < (duos() ? 3 : 2) || ready > Cornucopia.PEDESTALS) { fail(sender, "Wrong number of players."); return; }
+        vote.open(fixedMap, maps, result -> {
+            shields = result.shields();
+            gear = result.gear();
+            start(sender, result.arena());
+        });
+    }
+
+    /** Moves an item up or down to match the voted gear level. */
+    private Material tier(String name) {
+        String n = name;
+        if (gear == 0) n = name.replaceFirst("^DIAMOND_(SWORD|AXE)", "STONE_$1").replaceFirst("^IRON_(SWORD|AXE)", "WOODEN_$1")
+                .replaceFirst("^DIAMOND_", "CHAINMAIL_").replaceFirst("^IRON_(HELMET|CHESTPLATE|LEGGINGS|BOOTS)", "LEATHER_$1");
+        if (gear == 2) n = name.replaceFirst("^IRON_", "DIAMOND_")
+                .replaceFirst("^(WOODEN|STONE|LEATHER|CHAINMAIL)_", "IRON_");
+        return Material.valueOf(n);
+    }
+
+    @EventHandler
+    public void onCraftShield(org.bukkit.event.inventory.PrepareItemCraftEvent e) {
+        if (state != State.IDLE && !shields && e.getInventory().getResult() != null
+                && e.getInventory().getResult().getType() == Material.SHIELD) e.getInventory().setResult(null);
+    }
 
     void setDuos(boolean value) {
         getConfig().set("duos", value);
@@ -68,6 +104,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(new SmeltersPickaxe(this), this);
         Bukkit.addRecipe(SmeltersPickaxe.recipe(this));
         getCommand("team").setExecutor(teams);
+        getCommand("vote").setExecutor(vote);
+        getServer().getPluginManager().registerEvents(vote, this);
         Bukkit.getScheduler().runTaskTimer(this, this::glow, 1L, 1L);
     }
 
@@ -88,6 +126,11 @@ public final class HungerGames extends JavaPlugin implements Listener {
             return true;
         }
         if (sub.equals("stop")) {
+            if (vote.running()) {
+                vote.cancel();
+                say("The vote was cancelled.", NamedTextColor.RED);
+                return true;
+            }
             if (state == State.IDLE) return fail(sender, "No game is running.");
             reset();
             say("The game was stopped.", NamedTextColor.RED);
@@ -102,7 +145,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (sub.equals("start")) {
             int n = arena(args);
             if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
-            start(sender, n);
+            openVote(sender, args.length < 2 ? 0 : n);
             return true;
         }
         if (sub.equals("lobby")) {
@@ -497,7 +540,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
                 "GOLDEN_APPLE:2", "ENDER_PEARL:2", "COOKED_BEEF:8"};
         for (int i = 0; i < 5; i++) {
             String[] entry = loot[random.nextInt(loot.length)].split(":");
-            chest.getBlockInventory().addItem(new ItemStack(Material.valueOf(entry[0]), Integer.parseInt(entry[1])));
+            chest.getBlockInventory().addItem(new ItemStack(tier(entry[0]), Integer.parseInt(entry[1])));
         }
         filled.add(block.getLocation()); // so opening it doesn't replace the loot
         block.getWorld().spawn(block.getLocation().add(0.5, 3, 0.5), org.bukkit.entity.Firework.class);
@@ -517,12 +560,13 @@ public final class HungerGames extends JavaPlugin implements Listener {
                         "GOLDEN_APPLE:2", "ENDER_PEARL:2", "COOKED_BEEF:8", "WATER_BUCKET:1",
                                                 "COBWEB:4",
                         "COAL:3", "RAW_IRON:2", "STICK:2", "CRAFTING_TABLE:1"};
+        if (!shields) table = Arrays.stream(table).filter(x -> !x.startsWith("SHIELD")).toArray(String[]::new);
         inv.clear();
         int rolls = (good ? 3 : 5) + random.nextInt(3);
         for (int i = 0; i < rolls; i++) {
             String[] entry = table[random.nextInt(table.length)].split(":");
             inv.setItem(random.nextInt(inv.getSize()),
-                    new ItemStack(Material.valueOf(entry[0]), Integer.parseInt(entry[1])));
+                    new ItemStack(tier(entry[0]), Integer.parseInt(entry[1])));
         }
     }
 

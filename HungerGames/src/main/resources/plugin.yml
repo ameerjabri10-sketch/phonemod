@@ -1,5 +1,5 @@
 name: HungerGames
-version: '1.3'
+version: '1.4'
 main: me.hg.HungerGames
 api-version: '1.21.11'
 commands:
@@ -13,6 +13,9 @@ commands:
   recipe:
     description: View custom recipes
     usage: /recipe
+  vote:
+    description: Reopen the round vote
+    usage: /vote
 permissions:
   hg.admin:
     default: op
