@@ -1,0 +1,18 @@
+name: HungerGames
+version: '1.0'
+main: me.hg.HungerGames
+api-version: '1.21.11'
+commands:
+  hg:
+    description: Hunger Games controls
+    usage: /hg <build|setspawn|start|stop|mode solo/duos|gui|structures|lobby>
+    permission: hg.admin
+  team:
+    description: Duo teams
+    usage: /team <invite|accept> <player> or /team leave
+  recipe:
+    description: View custom recipes
+    usage: /recipe
+permissions:
+  hg.admin:
+    default: op

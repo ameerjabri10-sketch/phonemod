@@ -1,0 +1,17 @@
+countdown-seconds: 15
+grace-seconds: 45
+refill-after-seconds: 420
+border-start: 300
+border-end: 40
+border-shrink-seconds: 720
+duos: false
+ore-multiplier: 3
+supply-drop-seconds: 180
+twist-seconds: 120
+twists:
+  moon: true
+  speed: true
+  reveal: true
+  blackout: true
+  swap: true
+  tnt: true
