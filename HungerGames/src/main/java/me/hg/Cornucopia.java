@@ -48,7 +48,7 @@ final class Cornucopia {
         // lantern posts around the plaza
         for (int i = 0; i < 8; i++) {
             double a = Math.PI * 2 * i / 8 + Math.PI / 8;
-            int x = cx + (int) Math.round(12 * Math.cos(a)), z = cz + (int) Math.round(12 * Math.sin(a));
+            int x = cx + (int) Math.round(19 * Math.cos(a)), z = cz + (int) Math.round(19 * Math.sin(a));
             for (int y = 1; y <= 3; y++) set(w, x, fy + y, z, Material.DARK_OAK_FENCE);
             set(w, x, fy + 4, z, Material.LANTERN);
         }
@@ -58,13 +58,16 @@ final class Cornucopia {
             set(w, p.getBlockX(), fy + 1, p.getBlockZ(), Material.POLISHED_DEEPSLATE);
         }
 
-        // loot chests in and around the mouth
-        int[][] chests = {{-2, 2}, {0, 1}, {2, 2}, {-1, -1}, {1, -1}, {-3, 7}, {0, 7}, {3, 7}, {-6, 3}, {6, 3}};
-        for (int[] p : chests) {
-            var block = w.getBlockAt(cx + p[0], fy + 1, cz + p[1]);
+        // one chest in line with every pedestal, so everyone runs the same distance
+        for (int i = 0; i < PEDESTALS; i++) {
+            double a = Math.PI * 2 * i / PEDESTALS;
+            var block = w.getBlockAt(cx + (int) Math.round(11 * Math.cos(a)), fy + 1,
+                    cz + (int) Math.round(11 * Math.sin(a)));
             block.setType(Material.CHEST, false);
             Directional data = (Directional) block.getBlockData();
-            data.setFacing(BlockFace.SOUTH);
+            data.setFacing(Math.abs(Math.cos(a)) > Math.abs(Math.sin(a))
+                    ? (Math.cos(a) > 0 ? BlockFace.EAST : BlockFace.WEST)
+                    : (Math.sin(a) > 0 ? BlockFace.SOUTH : BlockFace.NORTH));
             block.setBlockData(data, false);
         }
     }

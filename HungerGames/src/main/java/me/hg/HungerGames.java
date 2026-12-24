@@ -108,12 +108,25 @@ public final class HungerGames extends JavaPlugin implements Listener {
             sender.sendMessage("Lobby built and saved.");
             return true;
         }
-        if (sub.equals("structures")) {
+        if (sub.equals("structures") || sub.equals("destroy")) {
             if (state != State.IDLE) return fail(sender, "Stop the game first.");
-            Location middle = getConfig().getLocation("center");
-            if (middle == null) return fail(sender, "Use /hg build or /hg setspawn first.");
-            Structures.build(middle);
-            sender.sendMessage("Structures built 70 blocks from the center.");
+            java.io.File backup = new java.io.File(getDataFolder(), "structures-backup.txt");
+            try {
+                if (sub.equals("destroy")) {
+                    if (!backup.exists()) return fail(sender, "There are no saved structures to destroy.");
+                    Structures.destroy(backup);
+                    sender.sendMessage("Structures destroyed and the land restored.");
+                    return true;
+                }
+                if (backup.exists()) return fail(sender, "Run /hg destroy first.");
+                Location middle = getConfig().getLocation("center");
+                if (middle == null) return fail(sender, "Use /hg build or /hg setspawn first.");
+                sender.sendMessage(Structures.build(middle, lobby.spawn(),
+                        getConfig().getDouble("border-start"), backup));
+            } catch (java.io.IOException ex) {
+                getLogger().severe("Structures failed: " + ex);
+                return fail(sender, "Something went wrong, check the console.");
+            }
             return true;
         }
         if (!(sub.equals("build") || sub.equals("setspawn"))) return false;
@@ -480,7 +493,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
                         "FISHING_ROD:1", "COBWEB:2", "SNOWBALL:8", "COOKED_CHICKEN:2",
                         "COAL:3", "RAW_IRON:2", "STICK:2", "CRAFTING_TABLE:1"};
         inv.clear();
-        int rolls = (good ? 5 : 3) + random.nextInt(3);
+        int rolls = 3 + random.nextInt(3);
         for (int i = 0; i < rolls; i++) {
             String[] entry = table[random.nextInt(table.length)].split(":");
             inv.setItem(random.nextInt(inv.getSize()),

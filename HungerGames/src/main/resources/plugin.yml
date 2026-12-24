@@ -5,7 +5,7 @@ api-version: '1.21.11'
 commands:
   hg:
     description: Hunger Games controls
-    usage: /hg <build|setspawn|start|stop|mode solo/duos|gui|structures|lobby>
+    usage: /hg <build|setspawn|start|stop|mode solo/duos|gui|structures|destroy|lobby>
     permission: hg.admin
   team:
     description: Duo teams

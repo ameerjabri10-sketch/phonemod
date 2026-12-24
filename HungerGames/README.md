@@ -13,7 +13,8 @@ Run `mvn package` from this project directory, then copy
 - `/hg setspawn` — save the arena center without building.
 - `/hg start` and `/hg stop` — start or stop a match.
 - `/hg lobby` — build the waiting lobby.
-- `/hg structures` — build the loot structures.
+- `/hg structures` — build the loot structures at random spots.
+- `/hg destroy` — remove them and restore the land.
 - `/hg mode solo|duos` — select a match mode.
 - `/hg gui` — open match settings.
 - `/team invite|accept <player>` and `/team leave` — manage duo teams.
