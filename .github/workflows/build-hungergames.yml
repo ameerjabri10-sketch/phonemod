@@ -22,7 +22,8 @@ jobs:
         working-directory: HungerGames
         run: |
           mvn -B package
-          zip -qr target/HungerGames-textures.zip resourcepack
+          cd resourcepack
+          zip -qr ../target/HungerGames-textures.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: HungerGames
