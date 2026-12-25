@@ -65,6 +65,7 @@ async function main() {
   await message(admin, '/customweapon give PlayerTest thor', 'Gave 1 legendary');
   await until('Thor axe delivery', () => player.inventory.items().some(i => i.name === 'diamond_axe'));
   command('clear PlayerTest');
+  await until('inventory cleared', () => !player.inventory.items().some(i => i.name === 'diamond_axe'));
   await message(admin, '/customweapon give PlayerTest', 'Gave 4 legendary');
   await until('all weapons delivery', () => {
     const names = player.inventory.items().map(i => i.name);
@@ -84,6 +85,41 @@ async function main() {
   admin.chat('/br start');
   await until('battle royale vote result', () => log.includes('Vote result: arena 4'), 30000);
   await sleep(8000);
+  command('clear AdminTest');
+  command('give AdminTest diamond 6');
+  command('give AdminTest iron_block 2');
+  command('give AdminTest stick 4');
+  await until('crafting ingredients', () => {
+    const items = admin.inventory.items();
+    return ['diamond', 'iron_block', 'stick'].every(name => items.some(i => i.name === name));
+  });
+  const pos = admin.entity.position.floored().offset(1, 0, 0);
+  command(`setblock ${pos.x} ${pos.y} ${pos.z} minecraft:crafting_table`);
+  await until('crafting table', () => admin.blockAt(pos)?.name === 'crafting_table');
+  window = await admin.openBlock(admin.blockAt(pos));
+  async function fillThor() {
+    for (const [name, slots] of [['diamond', [1, 3, 4]], ['iron_block', [2]], ['stick', [5, 8]]]) {
+      const source = window.slots.findIndex((item, index) => index >= window.inventoryStart && item?.name === name);
+      assert(source >= 0, `Missing ${name} in crafting inventory`);
+      await admin.clickWindow(source, 0, 0);
+      for (const slot of slots) await admin.clickWindow(slot, 1, 0);
+      if (admin.currentWindow.selectedItem) await admin.clickWindow(source, 0, 0);
+    }
+    await sleep(500);
+  }
+  await fillThor();
+  assert.equal(window.slots[0]?.name, 'diamond_axe', 'Thor recipe should appear');
+  await admin.clickWindow(0, 0, 1);
+  await until('shift-click denied', () => admin.messages.some(s => s.includes('empty cursor')));
+  assert.equal(window.slots[0]?.name, 'diamond_axe', 'shift-click should not consume the recipe');
+  const before = player.messages.length;
+  await admin.clickWindow(0, 0, 0);
+  await until('legendary announcement', () =>
+    player.messages.slice(before).some(s => s.includes('crafted') && s.includes('cannot be crafted again')));
+  await admin.clickWindow(window.inventoryStart, 0, 0);
+  await fillThor();
+  assert.equal(window.slots[0], null, 'Thor should not be craftable twice in the round');
+  admin.closeWindow(window);
   await message(admin, '/br stop', 'The game was stopped');
   assert.doesNotMatch(log, /Could not pass event|Exception in server tick loop|Error occurred while enabling HungerGames/);
   console.log('Paper integration checks passed');
