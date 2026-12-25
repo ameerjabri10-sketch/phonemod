@@ -4,7 +4,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 
 ## Build and install
 
-Install `HungerGames-1.5.jar` on the server and give players
+Install `HungerGames-1.6.jar` on the server and give players
 `HungerGames-textures.zip` to install as a client resource pack for the custom
 item textures.
 

@@ -95,6 +95,14 @@ final class Menus implements Listener {
 
     void openRecipe(Player p) { openRecipe(p, -1); }
 
+    /** Minecraft has its own /recipe command, so catch ours first to be sure the menu opens. */
+    @EventHandler
+    public void onRecipeCommand(org.bukkit.event.player.PlayerCommandPreprocessEvent e) {
+        if (!e.getMessage().trim().equalsIgnoreCase("/recipe")) return;
+        e.setCancelled(true);
+        openRecipe(e.getPlayer());
+    }
+
     private void openRecipe(Player p, int page) {
         Holder h = new Holder(page);
         h.inventory = Bukkit.createInventory(h, 27, Component.text("Custom recipes"));
@@ -102,7 +110,15 @@ final class Menus implements Listener {
         for (int i = 0; i < 27; i++) h.inventory.setItem(i, filler);
         List<Recipe> all = recipes();
         if (page < 0) {
-            for (int i = 0; i < all.size(); i++) h.inventory.setItem(11 + i, all.get(i).result());
+            for (int i = 0; i < all.size(); i++) {
+                ItemStack item = all.get(i).result();
+                ItemMeta meta = item.getItemMeta();
+                List<Component> lore = new ArrayList<>(meta.lore() == null ? List.of() : meta.lore());
+                lore.add(Component.text("Click to see the recipe", NamedTextColor.YELLOW));
+                meta.lore(lore);
+                item.setItemMeta(meta);
+                h.inventory.setItem(11 + i, item);
+            }
         } else {
             Recipe recipe = all.get(page);
             for (int i = 0; i < 9; i++) {
