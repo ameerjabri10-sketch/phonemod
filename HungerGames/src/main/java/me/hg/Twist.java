@@ -18,7 +18,11 @@ enum Twist {
     REVEAL("reveal", "Exposed", "Everyone glows for 15s", Material.GLOWSTONE_DUST),
     BLACKOUT("blackout", "Blackout", "Darkness for 15s", Material.INK_SAC),
     SWAP("swap", "Shuffle", "Players swap places", Material.ENDER_PEARL),
-    TNT("tnt", "TNT Rain", "TNT falls near everyone, move!", Material.TNT);
+    TNT("tnt", "TNT Rain", "TNT falls near everyone, move!", Material.TNT),
+    REGEN("regen", "Second Wind", "Regeneration for 15s", Material.GHAST_TEAR),
+    STRENGTH("strength", "Power Surge", "Strength for 15s", Material.BLAZE_POWDER),
+    HASTE("haste", "Quick Hands", "Haste for 30s", Material.GOLDEN_PICKAXE),
+    FIRE_RESISTANCE("fire-resistance", "Fireproof", "Fire resistance for 30s", Material.MAGMA_CREAM);
 
     final String key, title, description;
     final Material icon;
@@ -50,6 +54,10 @@ enum Twist {
             }
             case TNT -> players.forEach(p -> p.getWorld().spawn(p.getLocation().add(0, 12, 0),
                     TNTPrimed.class, t -> t.setFuseTicks(60)));
+            case REGEN -> players.forEach(p -> effect(p, PotionEffectType.REGENERATION, 15, 0));
+            case STRENGTH -> players.forEach(p -> effect(p, PotionEffectType.STRENGTH, 15, 0));
+            case HASTE -> players.forEach(p -> effect(p, PotionEffectType.HASTE, 30, 0));
+            case FIRE_RESISTANCE -> players.forEach(p -> effect(p, PotionEffectType.FIRE_RESISTANCE, 30, 0));
         }
     }
 

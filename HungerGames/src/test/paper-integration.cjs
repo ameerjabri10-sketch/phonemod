@@ -54,7 +54,7 @@ async function open(bot, cmd) {
 }
 async function main() {
   await until('server startup', () => /Done \([0-9.]+s\)!/.test(log), 180000);
-  assert.match(log, /Enabling HungerGames v1\.8/);
+  assert.match(log, /Enabling HungerGames v1\.9/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
   command('op AdminTest');
@@ -76,10 +76,25 @@ async function main() {
   player.closeWindow(window);
   window = await open(admin, '/hg gui');
   assert.equal(window.inventoryStart, 54);
-  await admin.clickWindow(47, 0, 0);
+  let nextWindow = new Promise(resolve => admin.once('windowOpen', resolve));
+  await admin.clickWindow(20, 0, 0);
+  window = await nextWindow;
+  await admin.clickWindow(22, 0, 0);
   await until('settings saved', () =>
     fs.readFileSync(path.join(dir, 'plugins/HungerGames/config.yml'), 'utf8').includes('vote-seconds: 10'));
-  await admin.clickWindow(47, 1, 0);
+  await admin.clickWindow(22, 1, 0);
+  nextWindow = new Promise(resolve => admin.once('windowOpen', resolve));
+  await admin.clickWindow(49, 0, 0);
+  window = await nextWindow;
+  nextWindow = new Promise(resolve => admin.once('windowOpen', resolve));
+  await admin.clickWindow(24, 0, 0);
+  window = await nextWindow;
+  await admin.clickWindow(19, 0, 0);
+  await until('new twist enabled', () =>
+    fs.readFileSync(path.join(dir, 'plugins/HungerGames/config.yml'), 'utf8').includes('regen: true'));
+  await admin.clickWindow(19, 0, 0);
+  await until('new twist disabled', () =>
+    fs.readFileSync(path.join(dir, 'plugins/HungerGames/config.yml'), 'utf8').includes('regen: false'));
   admin.closeWindow(window);
   await message(admin, '/hg build 4', 'Arena center saved');
   admin.chat('/br start');

@@ -15,6 +15,10 @@ twists:
   blackout: true
   swap: true
   tnt: true
+  regen: false
+  strength: false
+  haste: false
+  fire-resistance: false
 team-size: 1
 compass: true
 natural-regen: true

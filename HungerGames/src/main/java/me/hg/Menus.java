@@ -25,7 +25,7 @@ import java.util.function.BooleanSupplier;
 /** The /hg gui settings screen and the /recipe viewer. */
 final class Menus implements Listener {
     private static final class Holder implements InventoryHolder {
-        final int page; // -2 settings, -1 recipe list, 0+ one recipe
+        final int page; // -2 and below settings, -1 recipe list, 0+ one recipe
         Inventory inventory;
         Holder(int page) { this.page = page; }
         @Override public Inventory getInventory() { return inventory; }
@@ -77,27 +77,65 @@ final class Menus implements Listener {
 
     Recipes recipes() { return recipes; }
 
+    private static final int SETTINGS_HOME = -2, GAME_RULES = -3, BATTLE_ROYALE = -4, TWISTS = -5;
+    private static final int[] MENU_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43
+    };
 
     void openSettings(Player p) {
-        Holder h = new Holder(-2);
-        h.inventory = Bukkit.createInventory(h, 54, Component.text("Match settings"));
-        draw(h.inventory);
+        openSettings(p, SETTINGS_HOME);
+    }
+
+    private void openSettings(Player p, int page) {
+        Holder h = new Holder(page);
+        String title = switch (page) {
+            case GAME_RULES -> "Game rules";
+            case BATTLE_ROYALE -> "Battle royale settings";
+            case TWISTS -> "Twist settings";
+            default -> "Match settings";
+        };
+        h.inventory = Bukkit.createInventory(h, 54, Component.text(title));
+        draw(h);
         p.openInventory(h.inventory);
     }
 
-    private void draw(Inventory inv) {
-        for (Setting s : SETTINGS)
-            inv.setItem(s.slot(), icon(s.icon(), s.label() + ": " + settingValue(s),
+    private List<Setting> settingsFor(int page) {
+        return SETTINGS.stream().filter(s -> switch (page) {
+            case GAME_RULES -> !s.key().startsWith("br-") && !s.key().equals("twist-seconds");
+            case BATTLE_ROYALE -> s.key().startsWith("br-");
+            case TWISTS -> s.key().equals("twist-seconds");
+            default -> false;
+        }).toList();
+    }
+
+    private void draw(Holder h) {
+        Inventory inv = h.inventory;
+        inv.clear();
+        if (h.page == SETTINGS_HOME) {
+            inv.setItem(20, icon(Material.COMPARATOR, "Game rules", "Match, loot, and weapon settings"));
+            inv.setItem(22, icon(Material.FILLED_MAP, "Battle royale", "Border, PvP, and nether settings"));
+            inv.setItem(24, icon(Material.NETHER_STAR, "Twists", "Choose which random events can happen"));
+            return;
+        }
+        inv.setItem(49, icon(Material.ARROW, "Back", "Return to match settings"));
+        List<Setting> settings = settingsFor(h.page);
+        int index = 0;
+        for (Setting s : settings)
+            inv.setItem(MENU_SLOTS[index++], icon(s.icon(), s.label() + ": " + settingValue(s),
                     "Left click +" + s.step(), "Right click -" + s.step()));
-        for (Twist t : Twist.values())
-            inv.setItem(29 + t.ordinal(), icon(t.icon,
-                    t.title + ": " + (plugin.getConfig().getBoolean(t.key) ? "ON" : "OFF"),
-                    t.description, "Click to toggle"));
-        for (Toggle t : TOGGLES)
-            inv.setItem(t.slot(), icon(t.icon(),
-                    t.label() + ": " + (plugin.getConfig().getBoolean(t.key()) ? "ON" : "OFF"), t.about(), "Click to toggle"));
-        int size = plugin.getConfig().getInt("team-size");
-        inv.setItem(16, icon(Material.PLAYER_HEAD, "Default mode: " + HungerGames.modeName(size), "Click to switch"));
+        if (h.page == TWISTS) {
+            for (Twist t : Twist.values())
+                inv.setItem(MENU_SLOTS[index++], icon(t.icon,
+                        t.title + ": " + (plugin.getConfig().getBoolean(t.key) ? "ON" : "OFF"),
+                        t.description, "Click to toggle"));
+        } else if (h.page == GAME_RULES) {
+            for (Toggle t : TOGGLES)
+                inv.setItem(MENU_SLOTS[index++], icon(t.icon(),
+                        t.label() + ": " + (plugin.getConfig().getBoolean(t.key()) ? "ON" : "OFF"), t.about(), "Click to toggle"));
+            int size = plugin.getConfig().getInt("team-size");
+            inv.setItem(MENU_SLOTS[index], icon(Material.PLAYER_HEAD, "Default mode: " + HungerGames.modeName(size), "Click to switch"));
+        }
     }
 
     private int settingValue(Setting setting) {
@@ -172,7 +210,7 @@ final class Menus implements Listener {
                 || e.getClick() == org.bukkit.event.inventory.ClickType.RIGHT)) return;
         e.setCancelled(true);
         if (e.getClickedInventory() != h.inventory) return;
-        if (h.page != -2) {
+        if (h.page >= -1) {
             if (!(e.getWhoClicked() instanceof Player viewer)) return;
             if (h.page >= 0 && canEdit(viewer)) edit(viewer, h, e);
             int next = h.page == -1 && e.getSlot() >= 11 && e.getSlot() < 11 + recipes.size() ? e.getSlot() - 11
@@ -182,28 +220,47 @@ final class Menus implements Listener {
         }
         if (!(e.getWhoClicked() instanceof Player p) || !p.hasPermission("hg.admin")) return;
         if (!e.isLeftClick() && !e.isRightClick()) return;
+        if (h.page == SETTINGS_HOME) {
+            int page = switch (e.getSlot()) {
+                case 20 -> GAME_RULES;
+                case 22 -> BATTLE_ROYALE;
+                case 24 -> TWISTS;
+                default -> SETTINGS_HOME;
+            };
+            if (page != SETTINGS_HOME) Bukkit.getScheduler().runTask(plugin, () -> openSettings(p, page));
+            return;
+        }
+        if (e.getSlot() == 49) {
+            Bukkit.getScheduler().runTask(plugin, () -> openSettings(p, SETTINGS_HOME));
+            return;
+        }
         if (!idle.getAsBoolean()) {
             p.sendMessage(Component.text("Stop the game first.", NamedTextColor.RED));
             return;
         }
-        if (e.getSlot() == 16) {
-            plugin.setTeamSize(plugin.getConfig().getInt("team-size") % 3 + 1);
-        } else if (TOGGLES.stream().anyMatch(t -> t.slot() == e.getSlot())) {
-            String key = TOGGLES.stream().filter(t -> t.slot() == e.getSlot()).findFirst().orElseThrow().key();
-            plugin.getConfig().set(key, !plugin.getConfig().getBoolean(key));
-            plugin.saveConfig();
-        } else if (e.getSlot() >= 29 && e.getSlot() < 29 + Twist.values().length) {
-            Twist t = Twist.values()[e.getSlot() - 29];
-            plugin.getConfig().set(t.key, !plugin.getConfig().getBoolean(t.key));
-            plugin.saveConfig();
-        } else {
-            Setting s = SETTINGS.stream().filter(x -> x.slot() == e.getSlot()).findFirst().orElse(null);
-            if (s == null) return;
+        int index = -1;
+        for (int i = 0; i < MENU_SLOTS.length; i++) if (MENU_SLOTS[i] == e.getSlot()) index = i;
+        if (index < 0) return;
+        List<Setting> settings = settingsFor(h.page);
+        if (index < settings.size()) {
+            Setting s = settings.get(index);
             int value = settingValue(s) + (e.isRightClick() ? -s.step() : s.step());
             plugin.getConfig().set(s.key(), Math.max(s.min(), Math.min(s.max(), value)));
             plugin.saveConfig();
+        } else if (h.page == GAME_RULES && index < settings.size() + TOGGLES.size()) {
+            String key = TOGGLES.get(index - settings.size()).key();
+            plugin.getConfig().set(key, !plugin.getConfig().getBoolean(key));
+            plugin.saveConfig();
+        } else if (h.page == GAME_RULES && index == settings.size() + TOGGLES.size()) {
+            plugin.setTeamSize(plugin.getConfig().getInt("team-size") % 3 + 1);
+        } else if (h.page == TWISTS && index < settings.size() + Twist.values().length) {
+            Twist t = Twist.values()[index - settings.size()];
+            plugin.getConfig().set(t.key, !plugin.getConfig().getBoolean(t.key));
+            plugin.saveConfig();
+        } else {
+            return;
         }
-        draw(h.inventory);
+        draw(h);
         p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1f);
     }
 
