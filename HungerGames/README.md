@@ -5,7 +5,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 ## Build and install
 
 Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.7.jar` to the server's `plugins` directory.
+`target/HungerGames-1.8.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -18,6 +18,7 @@ Run `mvn package` from this project directory, then copy
 - `/hg mode solo|duos` — select a match mode.
 - `/hg gui` — open match settings.
 - `/recipe` — view the custom smelter's pickaxe recipe.
+- `/customweapon give <player> [vampire|thor|ender_bow|hermes|all]` — give a player legendary items (admin only). Omitting the last argument gives all four.
 
 Maven needs access to the PaperMC repository to resolve the Paper API dependency.
 
@@ -26,10 +27,12 @@ Add 1, 2 or 3 to build, setspawn, start, structures and destroy (default 1). Kee
 
 15 structure designs; the number built is border-start x 6 / 500 (500 wide = 6).
 
-/hg start opens a 20s vote (map, shields, gear). /hg start 1-3 fixes the map. /vote reopens the menu.
+/hg start opens a vote (map, shields, team size). /hg start 1-3 fixes the map. /vote reopens the menu.
 
 ## Battle royale
-/br structures, then /br start (arena 1). 1 min PvP, 15 min grace, then PvP, border and nether for 15 min, then the border closes. 7 structures per 500 border width (max 15).
+/br structures, then /br start (arena 4). By default there is 1 min PvP, 15 min grace, then PvP, border and nether for 15 min, then the border closes. 7 structures per 500 border width (max 15).
+
+During a battle royale, each legendary can only be crafted once. The server announces the craft and plays a sound; the limit resets when the round ends. Click the crafting result with an empty cursor rather than shift-clicking. Automated crafters cannot craft legendaries during a round.
 
 /lobby takes dead or waiting players to the lobby.
 
@@ -38,3 +41,4 @@ Textures: install HungerGames-textures.zip (the resourcepack folder) on each cli
 Battle royale uses arena 4 (/hg build 4), at least 600 blocks from the other arenas. /br structures builds around arena 4.
 
 In `/hg gui`, use left/right click on the Thor and Ender Bow cooldown settings to adjust them from 1 to 60 seconds.
+The GUI also controls voting time, BR opening PvP and final border size, minimum chest loot rolls, border contact damage, friendly fire, and Hunger Games deathmatch.

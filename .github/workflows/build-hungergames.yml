@@ -22,6 +22,7 @@ jobs:
         working-directory: HungerGames
         run: |
           mvn -B package
+          java -cp target/classes:target/test-classes me.hg.LegendaryCraftsTest
           cd resourcepack
           zip -qr ../target/HungerGames-textures.zip .
       - uses: actions/upload-artifact@v4

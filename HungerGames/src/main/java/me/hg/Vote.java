@@ -69,7 +69,7 @@ final class Vote implements Listener, CommandExecutor {
         else maps.add(fixedMap);
         votes.forEach(Map::clear);
         done = whenDone;
-        seconds = 20;
+        seconds = Math.max(5, plugin.getConfig().getInt("vote-seconds", 20));
         Bukkit.getOnlinePlayers().stream().filter(p -> p.getGameMode() != GameMode.SPECTATOR).forEach(this::show);
         timer = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }

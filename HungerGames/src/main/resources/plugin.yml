@@ -1,5 +1,5 @@
 name: HungerGames
-version: '1.7'
+version: '1.8'
 main: me.hg.HungerGames
 api-version: '1.21.11'
 commands:
@@ -18,6 +18,10 @@ commands:
   lobby:
     description: Go to the lobby
     usage: /lobby
+  customweapon:
+    description: Give legendary items to a player
+    usage: /customweapon give <player> [vampire|thor|ender_bow|hermes|all]
+    permission: hg.admin
 permissions:
   hg.admin:
     default: op

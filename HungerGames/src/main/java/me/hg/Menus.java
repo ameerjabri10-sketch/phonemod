@@ -48,7 +48,12 @@ final class Menus implements Listener {
             new Setting(43, Material.FILLED_MAP, "br-border-size", "BR border size", 100, 500, 2000),
             new Setting(44, Material.PISTON, "br-shrink-seconds", "BR shrink time (s)", 60, 120, 1800),
             new Setting(45, Material.DIAMOND_AXE, "legendary-cooldowns.thor-seconds", "Thor cooldown (s)", 1, 1, 60),
-            new Setting(46, Material.BOW, "legendary-cooldowns.ender-bow-seconds", "Ender Bow cooldown (s)", 1, 1, 60));
+            new Setting(46, Material.BOW, "legendary-cooldowns.ender-bow-seconds", "Ender Bow cooldown (s)", 1, 1, 60),
+            new Setting(47, Material.REPEATER, "vote-seconds", "Voting time (s)", 5, 5, 120),
+            new Setting(48, Material.IRON_SWORD, "br-opening-seconds", "BR opening PvP (s)", 15, 15, 300),
+            new Setting(49, Material.BARRIER, "br-border-end", "BR final border size", 5, 5, 200),
+            new Setting(50, Material.CHEST, "loot-rolls", "Min chest loot rolls", 1, 1, 10),
+            new Setting(51, Material.MAGMA_BLOCK, "border-contact-damage", "Border contact damage", 1, 0, 20));
 
     private record Toggle(int slot, Material icon, String key, String label, String about) {}
 
@@ -56,7 +61,9 @@ final class Menus implements Listener {
             new Toggle(36, Material.COMPASS, "compass", "Tracker compass", "Points at the closest enemy during PvP"),
             new Toggle(37, Material.GOLDEN_CARROT, "natural-regen", "Natural regen", "Turn off for UHC style"),
             new Toggle(38, Material.FEATHER, "fall-damage", "Fall damage", "Whether falling hurts"),
-            new Toggle(39, Material.GOLDEN_APPLE, "kill-reward", "Kill reward", "Golden apple for each kill"));
+            new Toggle(39, Material.GOLDEN_APPLE, "kill-reward", "Kill reward", "Golden apple for each kill"),
+            new Toggle(27, Material.IRON_SWORD, "friendly-fire", "Friendly fire", "Allow teammates to damage each other"),
+            new Toggle(28, Material.NETHER_STAR, "deathmatch-enabled", "Deathmatch", "Teleport survivors to the arena"));
 
     private final HungerGames plugin;
     private final Recipes recipes;

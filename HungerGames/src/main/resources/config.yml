@@ -25,6 +25,12 @@ br-nether-minutes: 15
 br-border-size: 1000
 br-border-end: 30
 br-shrink-seconds: 900
+br-opening-seconds: 60
+vote-seconds: 20
+loot-rolls: 3
+border-contact-damage: 2
+deathmatch-enabled: true
+friendly-fire: false
 legendary-cooldowns:
   thor-seconds: 5
   ender-bow-seconds: 10

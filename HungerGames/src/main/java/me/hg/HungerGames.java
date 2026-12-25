@@ -10,14 +10,20 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Recipe;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -30,6 +36,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private final Set<UUID> alive = new HashSet<>();
     private final Set<UUID> needsReset = new HashSet<>();
     private final Set<Location> filled = new HashSet<>();
+    private final LegendaryCrafts craftedLegendaries = new LegendaryCrafts();
     private final Random random = new Random();
     private BukkitTask timer;
     private Location center;
@@ -50,7 +57,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private boolean shields = true;
     private int teamSize = 1;
     private boolean br, netherOpen;
-    private static final int BR_OPENING = 60; // seconds of PvP before the grace period
+    private int brOpeningSeconds() { return Math.max(15, getConfig().getInt("br-opening-seconds", 60)); }
 
     private void openVote(CommandSender sender, int fixedMap, boolean royale) {
         if (state != State.IDLE || vote.running()) { fail(sender, "A game or vote is already running."); return; }
@@ -74,13 +81,57 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     private boolean pvp() {
         if (!br) return seconds >= getConfig().getInt("grace-seconds");
-        return seconds < BR_OPENING || seconds >= BR_OPENING + getConfig().getInt("br-grace-minutes") * 60;
+        return seconds < brOpeningSeconds() || seconds >= brOpeningSeconds() + getConfig().getInt("br-grace-minutes") * 60;
     }
 
     @EventHandler
-    public void onCraftShield(org.bukkit.event.inventory.PrepareItemCraftEvent e) {
+    public void onCraftShield(PrepareItemCraftEvent e) {
         if (state != State.IDLE && !shields && e.getInventory().getResult() != null
                 && e.getInventory().getResult().getType() == Material.SHIELD) e.getInventory().setResult(null);
+        Legendary legendary = legendaryRecipe(e.getRecipe());
+        if (brRound() && legendary != null && craftedLegendaries.contains(legendary.name()))
+            e.getInventory().setResult(null);
+    }
+
+    private boolean brRound() { return br && (state == State.COUNTDOWN || state == State.RUNNING); }
+
+    private Legendary legendaryRecipe(Recipe recipe) {
+        if (!(recipe instanceof Keyed keyed)) return null;
+        for (Legendary legendary : Legendary.values())
+            if (legendary.key(this).equals(keyed.getKey())) return legendary;
+        return null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void limitLegendaryCraft(CraftItemEvent e) {
+        Legendary legendary = legendaryRecipe(e.getRecipe());
+        if (!brRound() || legendary == null) return;
+        InventoryAction action = e.getAction();
+        boolean pickup = action == InventoryAction.PICKUP_ALL || action == InventoryAction.PICKUP_HALF
+                || action == InventoryAction.PICKUP_ONE || action == InventoryAction.PICKUP_SOME;
+        LegendaryCrafts.Decision decision = craftedLegendaries.check(legendary.name(), e.isShiftClick(),
+                pickup, e.getCursor() == null || e.getCursor().getType().isAir());
+        if (decision != LegendaryCrafts.Decision.ALLOW) {
+            e.setCancelled(true);
+            e.getWhoClicked().sendMessage(decision == LegendaryCrafts.Decision.ALREADY_CRAFTED
+                    ? legendary.title + " has already been crafted this round."
+                    : "Click the legendary result with an empty cursor to craft it.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void announceLegendaryCraft(CraftItemEvent e) {
+        Legendary legendary = legendaryRecipe(e.getRecipe());
+        if (!brRound() || legendary == null || !(e.getWhoClicked() instanceof Player player)) return;
+        if (!craftedLegendaries.record(legendary.name())) return;
+        say(player.getName() + " crafted " + legendary.title
+                + "! It cannot be crafted again until the round ends.", NamedTextColor.GOLD);
+        sound(Sound.UI_TOAST_CHALLENGE_COMPLETE);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void blockAutomatedLegendaryCraft(CrafterCraftEvent e) {
+        if (brRound() && legendaryRecipe(e.getRecipe()) != null) e.setCancelled(true);
     }
 
     static String modeName(int size) { return size == 3 ? "Trios" : size == 2 ? "Duos" : "Solo"; }
@@ -106,6 +157,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getCommand("br").setExecutor(this);
         getCommand("lobby").setExecutor(this);
         getCommand("vote").setExecutor(vote);
+        getCommand("customweapon").setExecutor(this);
         getServer().getPluginManager().registerEvents(vote, this);
         Bukkit.getScheduler().runTaskTimer(this, this::glow, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::borderDamage, 5L, 5L);
@@ -118,6 +170,30 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("customweapon")) {
+            if (!sender.hasPermission("hg.admin")) return fail(sender, "You do not have permission.");
+            if (args.length < 2 || args.length > 3 || !args[0].equalsIgnoreCase("give")) return false;
+            Player target = Bukkit.getPlayerExact(args[1]);
+            if (target == null) return fail(sender, "Player not found or not online.");
+            List<Legendary> selected;
+            if (args.length == 2 || args[2].equalsIgnoreCase("all")) {
+                selected = List.of(Legendary.values());
+            } else {
+                selected = Arrays.stream(Legendary.values())
+                        .filter(l -> l.name().equalsIgnoreCase(args[2].replace('-', '_'))).toList();
+                if (selected.isEmpty()) return fail(sender, "Choose vampire, thor, ender_bow, hermes, or all.");
+            }
+            int dropped = 0;
+            for (Legendary legendary : selected) {
+                for (ItemStack item : target.getInventory().addItem(legendary.create(this)).values()) {
+                    target.getWorld().dropItemNaturally(target.getLocation(), item);
+                    dropped++;
+                }
+            }
+            sender.sendMessage("Gave " + selected.size() + " legendary item(s) to " + target.getName()
+                    + (dropped > 0 ? "; " + dropped + " dropped because their inventory was full." : "."));
+            return true;
+        }
         if (command.getName().equalsIgnoreCase("recipe")) {
             if (sender instanceof Player p) menus.openRecipe(p);
             return true;
@@ -204,6 +280,22 @@ public final class HungerGames extends JavaPlugin implements Listener {
         return true;
     }
 
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!command.getName().equalsIgnoreCase("customweapon"))
+            return super.onTabComplete(sender, command, alias, args);
+        if (!sender.hasPermission("hg.admin")) return List.of();
+        List<String> choices;
+        if (args.length == 1) choices = List.of("give");
+        else if (args.length == 2 && args[0].equalsIgnoreCase("give"))
+            choices = Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        else if (args.length == 3 && args[0].equalsIgnoreCase("give"))
+            choices = List.of("all", "vampire", "thor", "ender_bow", "hermes");
+        else return List.of();
+        String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+        return choices.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();
+    }
+
     private void structures(CommandSender sender, String sub, int n, double size) {
         if (state != State.IDLE || vote.running()) { fail(sender, "Stop the game first."); return; }
         java.io.File backup = new java.io.File(getDataFolder(),
@@ -268,6 +360,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         teams.refresh();
         alive.clear();
         filled.clear();
+        craftedLegendaries.reset();
         deathmatch = false;
         for (int i = 0; i < players.size(); i++) {
             Player p = players.get(i);
@@ -292,7 +385,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
             seconds = 0;
             sound(Sound.ENTITY_ENDER_DRAGON_GROWL);
             if (br) {
-                title("FIGHT!", "Grace period starts in 1 minute", NamedTextColor.RED);
+                title("FIGHT!", "Grace period starts in " + brOpeningSeconds() + "s", NamedTextColor.RED);
                 return;
             }
             title("GO!", "PvP is off for " + getConfig().getInt("grace-seconds") + "s", NamedTextColor.GREEN);
@@ -304,7 +397,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         int every = getConfig().getInt("supply-drop-seconds");
         if (every > 0 && seconds % every == 0) supplyDrop();
         int twistEvery = getConfig().getInt("twist-seconds");
-        if (twistEvery > 0 && seconds % twistEvery == 0 && pvp() && seconds > BR_OPENING) twist();
+        if (twistEvery > 0 && seconds % twistEvery == 0 && pvp()
+                && seconds > (br ? brOpeningSeconds() : 60)) twist();
         if (getConfig().getBoolean("compass") && pvp()) track();
         if (br) royaleTick();
         else hungerTick();
@@ -313,7 +407,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private void hungerTick() {
         if (seconds == getConfig().getInt("grace-seconds")) say("Grace period over. PvP is ON!", NamedTextColor.RED);
         if (seconds == getConfig().getInt("refill-after-seconds")) refill();
-        if (!deathmatch && seconds >= getConfig().getInt("border-shrink-seconds")) {
+        if (getConfig().getBoolean("deathmatch-enabled", true) && !deathmatch
+                && seconds >= getConfig().getInt("border-shrink-seconds")) {
             deathmatch = true;
             int i = 0;
             for (UUID id : alive) {
@@ -326,10 +421,10 @@ public final class HungerGames extends JavaPlugin implements Listener {
     }
 
     private void royaleTick() {
-        int pvpAt = BR_OPENING + getConfig().getInt("br-grace-minutes") * 60;
+        int pvpAt = brOpeningSeconds() + getConfig().getInt("br-grace-minutes") * 60;
         int closeAt = pvpAt + getConfig().getInt("br-nether-minutes") * 60;
         double size = getConfig().getDouble("br-border-size");
-        if (seconds == BR_OPENING) title("Grace period", "PvP is off", NamedTextColor.GREEN);
+        if (seconds == brOpeningSeconds()) title("Grace period", "PvP is off", NamedTextColor.GREEN);
         if (seconds == pvpAt - 60)
             say("PvP, the nether and the border in 1 minute! Get within " + (int) (size / 2)
                     + " blocks of X " + center.getBlockX() + ", Z " + center.getBlockZ(), NamedTextColor.YELLOW);
@@ -456,6 +551,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
                     try { Glow.send(a, b, false); } catch (ReflectiveOperationException ignored) {}
         state = State.IDLE;
         alive.clear();
+        craftedLegendaries.reset();
         netherOpen = false;
         guard.clear();
         map.restore(center.getWorld());
@@ -523,7 +619,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onFriendlyFire(EntityDamageByEntityEvent e) {
-        if (teamSize > 1 && state == State.RUNNING && e.getEntity() instanceof Player victim
+        if (!getConfig().getBoolean("friendly-fire", false) && teamSize > 1 && state == State.RUNNING && e.getEntity() instanceof Player victim
                 && e.getDamageSource().getCausingEntity() instanceof Player attacker
                 && attacker != victim && teams.same(victim.getUniqueId(), attacker.getUniqueId())) e.setCancelled(true);
     }
@@ -540,7 +636,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
             Location l = p.getLocation();
             // a player is 0.6 wide, so 0.35 from the edge means they're against it
             if (Math.max(Math.abs(l.getX() - middle.getX()), Math.abs(l.getZ() - middle.getZ())) >= half - 0.35)
-                p.damage(2);
+                p.damage(Math.max(0, getConfig().getDouble("border-contact-damage", 2)));
         }
     }
 
@@ -726,7 +822,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     /** Mostly basic supplies, some good gear and the odd rare find. The cornucopia is a bit richer. */
     private void fill(Inventory inv, boolean good) {
         inv.clear();
-        int rolls = 3 + random.nextInt(3);
+        int rolls = Math.max(1, getConfig().getInt("loot-rolls", 3)) + random.nextInt(3);
         for (int i = 0; i < rolls; i++) {
             int roll = random.nextInt(100);
             String[] table = roll < (good ? 50 : 55) ? COMMON : roll < (good ? 86 : 88) ? UNCOMMON : RARE;
