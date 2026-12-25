@@ -1,21 +1,23 @@
 name: HungerGames
-version: '1.4'
+version: '1.5'
 main: me.hg.HungerGames
 api-version: '1.21.11'
 commands:
   hg:
     description: Hunger Games controls
-    usage: /hg <build|setspawn|start|structures|destroy> [1-3], /hg <stop|mode|gui|lobby>
+    usage: /hg <build|setspawn|start|structures|destroy> [1-3], /hg <stop|mode solo/duos/trios|gui|lobby>
     permission: hg.admin
-  team:
-    description: Duo teams
-    usage: /team <invite|accept> <player> or /team leave
-  recipe:
-    description: View custom recipes
-    usage: /recipe
   vote:
     description: Reopen the round vote
     usage: /vote
+  br:
+    description: Battle royale
+    aliases: [battleroyale]
+    usage: /br <start|stop|structures|destroy>
+    permission: hg.admin
+  lobby:
+    description: Go to the lobby
+    usage: /lobby
 permissions:
   hg.admin:
     default: op

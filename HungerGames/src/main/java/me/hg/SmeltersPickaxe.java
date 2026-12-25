@@ -38,7 +38,7 @@ final class SmeltersPickaxe implements Listener {
         meta.displayName(Component.text("Smelter's Pickaxe", NamedTextColor.GOLD)
                 .decoration(TextDecoration.ITALIC, false));
         meta.lore(List.of(Component.text("Smelts ores as you mine", NamedTextColor.GRAY)));
-        meta.setEnchantmentGlintOverride(true);
+        meta.setItemModel(new NamespacedKey("hg", "smelter")); // texture from the resource pack
         meta.getPersistentDataContainer().set(key(plugin), PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;

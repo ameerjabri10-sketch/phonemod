@@ -39,8 +39,8 @@ final class Structures {
             used.add(new int[]{lobby.getBlockX(), lobby.getBlockZ(), 22});
         double max = Math.max(75, borderSize / 2 - 20);
         StringBuilder report = new StringBuilder();
-        // 6 structures for a 500 wide border, 3 for 250, and so on
-        int count = (int) Math.max(1, Math.min(names.length, Math.round(borderSize * 6 / 500)));
+        // 7 structures for a 500 wide border, 14 for 1000, and so on
+        int count = (int) Math.max(1, Math.min(names.length, Math.round(borderSize * 7 / 500)));
         List<Integer> order = new ArrayList<>();
         for (int n = 0; n < names.length; n++) order.add(n);
         Collections.shuffle(order, s.random);

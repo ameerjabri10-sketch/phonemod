@@ -20,9 +20,13 @@ jobs:
           cache-dependency-path: HungerGames/pom.xml
       - name: Build HungerGames
         working-directory: HungerGames
-        run: mvn -B package
+        run: |
+          mvn -B package
+          zip -qr target/HungerGames-textures.zip resourcepack
       - uses: actions/upload-artifact@v4
         with:
           name: HungerGames
-          path: HungerGames/target/HungerGames-*.jar
+          path: |
+            HungerGames/target/HungerGames-*.jar
+            HungerGames/target/HungerGames-textures.zip
           if-no-files-found: error

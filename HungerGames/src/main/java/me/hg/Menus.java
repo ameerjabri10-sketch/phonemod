@@ -16,16 +16,18 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 /** The /hg gui settings screen and the /recipe viewer. */
 final class Menus implements Listener {
     private static final class Holder implements InventoryHolder {
-        final boolean settings;
+        final int page; // -2 settings, -1 recipe list, 0+ one recipe
         Inventory inventory;
-        Holder(boolean settings) { this.settings = settings; }
+        Holder(int page) { this.page = page; }
         @Override public Inventory getInventory() { return inventory; }
     }
 
@@ -40,7 +42,19 @@ final class Menus implements Listener {
             new Setting(15, Material.COMPASS, "border-shrink-seconds", "Deathmatch at (s)", 60, 60, 3600),
             new Setting(22, Material.DIAMOND_ORE, "ore-multiplier", "Ore drop multiplier", 1, 1, 10),
             new Setting(21, Material.ENDER_CHEST, "supply-drop-seconds", "Supply drop every (s), 0 = off", 30, 0, 900),
-            new Setting(4, Material.NETHER_STAR, "twist-seconds", "Twist every (s), 0 = off", 30, 0, 900));
+            new Setting(4, Material.NETHER_STAR, "twist-seconds", "Twist every (s), 0 = off", 30, 0, 900),
+            new Setting(41, Material.NETHERRACK, "br-nether-minutes", "BR nether time (min)", 1, 5, 30),
+            new Setting(42, Material.WHITE_BED, "br-grace-minutes", "BR grace (min)", 1, 1, 30),
+            new Setting(43, Material.FILLED_MAP, "br-border-size", "BR border size", 100, 500, 2000),
+            new Setting(44, Material.PISTON, "br-shrink-seconds", "BR shrink time (s)", 60, 120, 1800));
+
+    private record Toggle(int slot, Material icon, String key, String label, String about) {}
+
+    private static final List<Toggle> TOGGLES = List.of(
+            new Toggle(36, Material.COMPASS, "compass", "Tracker compass", "Points at the closest enemy during PvP"),
+            new Toggle(37, Material.GOLDEN_CARROT, "natural-regen", "Natural regen", "Turn off for UHC style"),
+            new Toggle(38, Material.FEATHER, "fall-damage", "Fall damage", "Whether falling hurts"),
+            new Toggle(39, Material.GOLDEN_APPLE, "kill-reward", "Kill reward", "Golden apple for each kill"));
 
     private final HungerGames plugin;
     private final BooleanSupplier idle;
@@ -48,7 +62,7 @@ final class Menus implements Listener {
     Menus(HungerGames plugin, BooleanSupplier idle) { this.plugin = plugin; this.idle = idle; }
 
     void openSettings(Player p) {
-        Holder h = new Holder(true);
+        Holder h = new Holder(-2);
         h.inventory = Bukkit.createInventory(h, 45, Component.text("Match settings"));
         draw(h.inventory);
         p.openInventory(h.inventory);
@@ -62,21 +76,44 @@ final class Menus implements Listener {
             inv.setItem(29 + t.ordinal(), icon(t.icon,
                     t.title + ": " + (plugin.getConfig().getBoolean(t.key) ? "ON" : "OFF"),
                     t.description, "Click to toggle"));
-        boolean duos = plugin.getConfig().getBoolean("duos");
-        inv.setItem(16, icon(duos ? Material.PLAYER_HEAD : Material.IRON_SWORD,
-                "Mode: " + (duos ? "Duos" : "Solo"), "Click to switch"));
+        for (Toggle t : TOGGLES)
+            inv.setItem(t.slot(), icon(t.icon(),
+                    t.label() + ": " + (plugin.getConfig().getBoolean(t.key()) ? "ON" : "OFF"), t.about(), "Click to toggle"));
+        int size = plugin.getConfig().getInt("team-size");
+        inv.setItem(16, icon(Material.PLAYER_HEAD, "Default mode: " + HungerGames.modeName(size), "Click to switch"));
     }
 
-    void openRecipe(Player p) {
-        Holder h = new Holder(false);
+    private record Recipe(ItemStack result, String[] shape, Map<Character, Material> ingredients) {}
+
+    private List<Recipe> recipes() {
+        List<Recipe> all = new ArrayList<>();
+        all.add(new Recipe(SmeltersPickaxe.create(plugin), new String[]{"CCC", "RSR", " S "},
+                Map.of('C', Material.COAL, 'R', Material.RAW_IRON, 'S', Material.STICK)));
+        for (Legendary l : Legendary.values()) all.add(new Recipe(l.create(plugin), l.shape, l.ingredients));
+        return all;
+    }
+
+    void openRecipe(Player p) { openRecipe(p, -1); }
+
+    private void openRecipe(Player p, int page) {
+        Holder h = new Holder(page);
         h.inventory = Bukkit.createInventory(h, 27, Component.text("Custom recipes"));
-        ItemStack coal = new ItemStack(Material.COAL), iron = new ItemStack(Material.RAW_IRON),
-                stick = new ItemStack(Material.STICK);
-        ItemStack[] grid = {coal, coal, coal, iron, stick, iron, null, stick, null};
         ItemStack filler = icon(Material.GRAY_STAINED_GLASS_PANE, " ");
         for (int i = 0; i < 27; i++) h.inventory.setItem(i, filler);
-        for (int i = 0; i < 9; i++) h.inventory.setItem(2 + i % 3 + 9 * (i / 3), grid[i]);
-        h.inventory.setItem(15, SmeltersPickaxe.create(plugin));
+        List<Recipe> all = recipes();
+        if (page < 0) {
+            for (int i = 0; i < all.size(); i++) h.inventory.setItem(11 + i, all.get(i).result());
+        } else {
+            Recipe recipe = all.get(page);
+            for (int i = 0; i < 9; i++) {
+                int row = i / 3;
+                char c = row < recipe.shape().length ? recipe.shape()[row].charAt(i % 3) : ' ';
+                Material m = recipe.ingredients().get(c);
+                h.inventory.setItem(2 + i % 3 + 9 * row, m == null ? null : new ItemStack(m));
+            }
+            h.inventory.setItem(15, recipe.result());
+            h.inventory.setItem(18, icon(Material.ARROW, "Back"));
+        }
         p.openInventory(h.inventory);
     }
 
@@ -93,7 +130,14 @@ final class Menus implements Listener {
     public void onClick(InventoryClickEvent e) {
         if (!(e.getView().getTopInventory().getHolder(false) instanceof Holder h)) return;
         e.setCancelled(true);
-        if (!h.settings || e.getClickedInventory() != h.inventory) return;
+        if (e.getClickedInventory() != h.inventory) return;
+        if (h.page != -2) {
+            if (!(e.getWhoClicked() instanceof Player viewer)) return;
+            int next = h.page == -1 && e.getSlot() >= 11 && e.getSlot() < 11 + recipes().size() ? e.getSlot() - 11
+                    : h.page >= 0 && e.getSlot() == 18 ? -1 : -2;
+            if (next != -2) Bukkit.getScheduler().runTask(plugin, () -> openRecipe(viewer, next));
+            return;
+        }
         if (!(e.getWhoClicked() instanceof Player p) || !p.hasPermission("hg.admin")) return;
         if (!e.isLeftClick() && !e.isRightClick()) return;
         if (!idle.getAsBoolean()) {
@@ -101,7 +145,11 @@ final class Menus implements Listener {
             return;
         }
         if (e.getSlot() == 16) {
-            plugin.setDuos(!plugin.getConfig().getBoolean("duos"));
+            plugin.setTeamSize(plugin.getConfig().getInt("team-size") % 3 + 1);
+        } else if (TOGGLES.stream().anyMatch(t -> t.slot() == e.getSlot())) {
+            String key = TOGGLES.stream().filter(t -> t.slot() == e.getSlot()).findFirst().orElseThrow().key();
+            plugin.getConfig().set(key, !plugin.getConfig().getBoolean(key));
+            plugin.saveConfig();
         } else if (e.getSlot() >= 29 && e.getSlot() < 29 + Twist.values().length) {
             Twist t = Twist.values()[e.getSlot() - 29];
             plugin.getConfig().set(t.key, !plugin.getConfig().getBoolean(t.key));

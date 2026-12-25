@@ -37,9 +37,10 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private boolean deathmatch;
     private double oldBorderSize;
     private Location oldBorderCenter;
+    private double oldBorderBuffer;
 
     private final MapReset map = new MapReset(() -> state != State.IDLE);
-    private final Teams teams = new Teams(this::duos, () -> state == State.IDLE);
+    private final Teams teams = new Teams();
     private boolean glowWarned;
     private final Menus menus = new Menus(this, () -> state == State.IDLE);
 
@@ -47,9 +48,11 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private ArenaGuard guard;
     private final Vote vote = new Vote(this);
     private boolean shields = true;
-    private int gear = 1; // 0 basic, 1 normal, 2 OP
+    private int teamSize = 1;
+    private boolean br, netherOpen;
+    private static final int BR_OPENING = 60; // seconds of PvP before the grace period
 
-    private void openVote(CommandSender sender, int fixedMap) {
+    private void openVote(CommandSender sender, int fixedMap, boolean royale) {
         if (state != State.IDLE || vote.running()) { fail(sender, "A game or vote is already running."); return; }
         Set<Integer> maps = new TreeSet<>();
         for (int n = 1; n <= 3; n++) if (getConfig().getLocation(key(n)) != null) maps.add(n);
@@ -58,22 +61,18 @@ public final class HungerGames extends JavaPlugin implements Listener {
             return;
         }
         long ready = Bukkit.getOnlinePlayers().stream().filter(p -> p.getGameMode() != GameMode.SPECTATOR).count();
-        if (ready < (duos() ? 3 : 2) || ready > Cornucopia.PEDESTALS) { fail(sender, "Wrong number of players."); return; }
-        vote.open(fixedMap, maps, result -> {
+        if (ready < 2 || ready > Cornucopia.PEDESTALS) { fail(sender, "Need 2 to 24 players."); return; }
+        vote.open(fixedMap, maps, getConfig().getInt("team-size"), result -> {
             shields = result.shields();
-            gear = result.gear();
+            teamSize = result.teamSize();
+            br = royale;
             start(sender, result.arena());
         });
     }
 
-    /** Moves an item up or down to match the voted gear level. */
-    private Material tier(String name) {
-        String n = name;
-        if (gear == 0) n = name.replaceFirst("^DIAMOND_(SWORD|AXE)", "STONE_$1").replaceFirst("^IRON_(SWORD|AXE)", "WOODEN_$1")
-                .replaceFirst("^DIAMOND_", "CHAINMAIL_").replaceFirst("^IRON_(HELMET|CHESTPLATE|LEGGINGS|BOOTS)", "LEATHER_$1");
-        if (gear == 2) n = name.replaceFirst("^IRON_", "DIAMOND_")
-                .replaceFirst("^(WOODEN|STONE|LEATHER|CHAINMAIL)_", "IRON_");
-        return Material.valueOf(n);
+    private boolean pvp() {
+        if (!br) return seconds >= getConfig().getInt("grace-seconds");
+        return seconds < BR_OPENING || seconds >= BR_OPENING + getConfig().getInt("br-grace-minutes") * 60;
     }
 
     @EventHandler
@@ -82,15 +81,13 @@ public final class HungerGames extends JavaPlugin implements Listener {
                 && e.getInventory().getResult().getType() == Material.SHIELD) e.getInventory().setResult(null);
     }
 
-    void setDuos(boolean value) {
-        getConfig().set("duos", value);
-        saveConfig();
-        teams.teams.clear();
-        teams.refresh();
-        say("Mode set to " + (value ? "duos" : "solo") + ".", NamedTextColor.AQUA);
-    }
+    static String modeName(int size) { return size == 3 ? "Trios" : size == 2 ? "Duos" : "Solo"; }
 
-    private boolean duos() { return getConfig().getBoolean("duos"); }
+    void setTeamSize(int size) {
+        getConfig().set("team-size", size);
+        saveConfig();
+        say("Mode set to " + modeName(size) + ".", NamedTextColor.AQUA);
+    }
 
     @Override
     public void onEnable() {
@@ -103,10 +100,14 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(menus, this);
         getServer().getPluginManager().registerEvents(new SmeltersPickaxe(this), this);
         Bukkit.addRecipe(SmeltersPickaxe.recipe(this));
-        getCommand("team").setExecutor(teams);
+        getServer().getPluginManager().registerEvents(new LegendaryEffects(this), this);
+        for (Legendary l : Legendary.values()) Bukkit.addRecipe(l.recipe(this));
+        getCommand("br").setExecutor(this);
+        getCommand("lobby").setExecutor(this);
         getCommand("vote").setExecutor(vote);
         getServer().getPluginManager().registerEvents(vote, this);
         Bukkit.getScheduler().runTaskTimer(this, this::glow, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, this::borderDamage, 5L, 5L);
     }
 
     @Override
@@ -121,6 +122,23 @@ public final class HungerGames extends JavaPlugin implements Listener {
             return true;
         }
         String sub = args.length == 0 ? "" : args[0].toLowerCase();
+        if (command.getName().equalsIgnoreCase("lobby")) {
+            if (!(sender instanceof Player p)) return true;
+            if (p.isDead()) return fail(sender, "Respawn first.");
+            if (state != State.IDLE && alive.contains(p.getUniqueId()))
+                return fail(sender, "You can't leave while you're still in the game.");
+            if (lobby.spawn() == null) return fail(sender, "No lobby yet. An op needs to run /hg lobby.");
+            sendHome(p);
+            return true;
+        }
+        if (command.getName().equalsIgnoreCase("br")) {
+            if (sub.equals("start")) openVote(sender, 1, true);
+            else if (sub.equals("stop")) return onCommand(sender, getCommand("hg"), "hg", new String[]{"stop"});
+            else if (sub.equals("structures") || sub.equals("destroy"))
+                structures(sender, sub, 1, getConfig().getDouble("br-border-size"));
+            else return false;
+            return true;
+        }
         if (sub.equals("gui")) {
             if (sender instanceof Player p) menus.openSettings(p);
             return true;
@@ -138,14 +156,15 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
         if (sub.equals("mode")) {
             if (state != State.IDLE) return fail(sender, "Stop the game first.");
-            if (args.length < 2 || !(args[1].equalsIgnoreCase("solo") || args[1].equalsIgnoreCase("duos"))) return false;
-            setDuos(args[1].equalsIgnoreCase("duos"));
+            int size = args.length < 2 ? 0 : List.of("solo", "duos", "trios").indexOf(args[1].toLowerCase()) + 1;
+            if (size == 0) return false;
+            setTeamSize(size);
             return true;
         }
         if (sub.equals("start")) {
             int n = arena(args);
             if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
-            openVote(sender, args.length < 2 ? 0 : n);
+            openVote(sender, args.length < 2 ? 0 : n, false);
             return true;
         }
         if (sub.equals("lobby")) {
@@ -157,27 +176,9 @@ public final class HungerGames extends JavaPlugin implements Listener {
             return true;
         }
         if (sub.equals("structures") || sub.equals("destroy")) {
-            if (state != State.IDLE) return fail(sender, "Stop the game first.");
             int n = arena(args);
             if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
-            java.io.File backup = new java.io.File(getDataFolder(),
-                    n == 1 ? "structures-backup.txt" : "structures-backup-" + n + ".txt");
-            try {
-                if (sub.equals("destroy")) {
-                    if (!backup.exists()) return fail(sender, "There are no saved structures to destroy.");
-                    Structures.destroy(backup);
-                    sender.sendMessage("Structures destroyed and the land restored.");
-                    return true;
-                }
-                if (backup.exists()) return fail(sender, "Run /hg destroy first.");
-                Location middle = getConfig().getLocation(key(n));
-                if (middle == null) return fail(sender, "Use /hg build or /hg setspawn first.");
-                sender.sendMessage(Structures.build(middle, lobby.spawn(),
-                        getConfig().getDouble("border-start"), backup));
-            } catch (java.io.IOException ex) {
-                getLogger().severe("Structures failed: " + ex);
-                return fail(sender, "Something went wrong, check the console.");
-            }
+            structures(sender, sub, n, getConfig().getDouble("border-start"));
             return true;
         }
         if (!(sub.equals("build") || sub.equals("setspawn"))) return false;
@@ -199,6 +200,27 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
         sender.sendMessage("Arena center saved" + (sub.equals("build") ? " and cornucopia built." : "."));
         return true;
+    }
+
+    private void structures(CommandSender sender, String sub, int n, double size) {
+        if (state != State.IDLE || vote.running()) { fail(sender, "Stop the game first."); return; }
+        java.io.File backup = new java.io.File(getDataFolder(),
+                n == 1 ? "structures-backup.txt" : "structures-backup-" + n + ".txt");
+        try {
+            if (sub.equals("destroy")) {
+                if (!backup.exists()) { fail(sender, "There are no saved structures to destroy."); return; }
+                Structures.destroy(backup);
+                sender.sendMessage("Structures destroyed and the land restored.");
+                return;
+            }
+            if (backup.exists()) { fail(sender, "Run /hg destroy " + n + " first."); return; }
+            Location middle = getConfig().getLocation(key(n));
+            if (middle == null) { fail(sender, "Use /hg build or /hg setspawn first."); return; }
+            sender.sendMessage(Structures.build(middle, lobby.spawn(), size, backup));
+        } catch (java.io.IOException ex) {
+            getLogger().severe("Structures failed: " + ex);
+            fail(sender, "Something went wrong, check the console.");
+        }
     }
 
     private boolean fail(CommandSender s, String message) {
@@ -224,20 +246,23 @@ public final class HungerGames extends JavaPlugin implements Listener {
             fail(sender, "Need 2 to " + Cornucopia.PEDESTALS + " players.");
             return;
         }
-
-        if (duos() && players.size() < 3) { fail(sender, "Duos needs at least 3 players."); return; }
+        while (teamSize > 1 && players.size() <= teamSize) teamSize--; // always at least two teams
 
         WorldBorder border = center.getWorld().getWorldBorder();
         oldBorderSize = border.getSize();
         oldBorderCenter = border.getCenter();
-        border.setCenter(center);
-        border.setSize(getConfig().getDouble("border-start"));
+        oldBorderBuffer = border.getDamageBuffer();
+        border.setDamageBuffer(0);
+        if (!br) { // battle royale gets its border later, when PvP turns on
+            border.setCenter(center);
+            border.setSize(getConfig().getDouble("border-start"));
+        }
+        netherOpen = false;
 
         Collections.shuffle(players);
-        if (duos()) {
-            teams.fill(players);
+        teams.fill(players, teamSize);
+        if (teamSize > 1)
             players.sort(Comparator.comparingInt(x -> teams.teams.indexOf(teams.of(x.getUniqueId()))));
-        }
         teams.refresh();
         alive.clear();
         filled.clear();
@@ -263,8 +288,12 @@ public final class HungerGames extends JavaPlugin implements Listener {
             }
             state = State.RUNNING;
             seconds = 0;
-            title("GO!", "PvP is off for " + getConfig().getInt("grace-seconds") + "s", NamedTextColor.GREEN);
             sound(Sound.ENTITY_ENDER_DRAGON_GROWL);
+            if (br) {
+                title("FIGHT!", "Grace period starts in 1 minute", NamedTextColor.RED);
+                return;
+            }
+            title("GO!", "PvP is off for " + getConfig().getInt("grace-seconds") + "s", NamedTextColor.GREEN);
             center.getWorld().getWorldBorder().setSize(Math.max(getConfig().getDouble("border-end"), Cornucopia.PEDESTAL_RADIUS * 2 + 6),
                     getConfig().getLong("border-shrink-seconds"));
             return;
@@ -273,13 +302,15 @@ public final class HungerGames extends JavaPlugin implements Listener {
         int every = getConfig().getInt("supply-drop-seconds");
         if (every > 0 && seconds % every == 0) supplyDrop();
         int twistEvery = getConfig().getInt("twist-seconds");
-        if (twistEvery > 0 && seconds % twistEvery == 0 && seconds > getConfig().getInt("grace-seconds")) twist();
+        if (twistEvery > 0 && seconds % twistEvery == 0 && pvp() && seconds > BR_OPENING) twist();
+        if (getConfig().getBoolean("compass") && pvp()) track();
+        if (br) royaleTick();
+        else hungerTick();
+    }
+
+    private void hungerTick() {
         if (seconds == getConfig().getInt("grace-seconds")) say("Grace period over. PvP is ON!", NamedTextColor.RED);
-        if (seconds == getConfig().getInt("refill-after-seconds")) {
-            filled.clear();
-            say("The chests have been refilled!", NamedTextColor.GOLD);
-            sound(Sound.BLOCK_CHEST_OPEN);
-        }
+        if (seconds == getConfig().getInt("refill-after-seconds")) refill();
         if (!deathmatch && seconds >= getConfig().getInt("border-shrink-seconds")) {
             deathmatch = true;
             int i = 0;
@@ -292,19 +323,124 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
     }
 
+    private void royaleTick() {
+        int pvpAt = BR_OPENING + getConfig().getInt("br-grace-minutes") * 60;
+        int closeAt = pvpAt + getConfig().getInt("br-nether-minutes") * 60;
+        double size = getConfig().getDouble("br-border-size");
+        if (seconds == BR_OPENING) title("Grace period", "PvP is off", NamedTextColor.GREEN);
+        if (seconds == pvpAt - 60)
+            say("PvP, the nether and the border in 1 minute! Get within " + (int) (size / 2)
+                    + " blocks of X " + center.getBlockX() + ", Z " + center.getBlockZ(), NamedTextColor.YELLOW);
+        if (seconds == pvpAt) {
+            WorldBorder border = center.getWorld().getWorldBorder();
+            border.setCenter(center);
+            border.setSize(size);
+            for (UUID id : alive) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && p.getWorld().equals(center.getWorld()) && !border.isInside(p.getLocation()))
+                    p.teleport(surfaceNearCenter(size / 2 - 20));
+            }
+            netherOpen = true;
+            openPortal();
+            refill();
+            title("PvP ON", "The nether is open!", NamedTextColor.RED);
+            sound(Sound.ENTITY_WITHER_SPAWN);
+        }
+        if (seconds == closeAt - 60) say("The nether closes in 1 minute!", NamedTextColor.YELLOW);
+        if (seconds == closeAt) {
+            netherOpen = false;
+            for (UUID id : alive) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && !p.getWorld().equals(center.getWorld())) p.teleport(surfaceNearCenter(100));
+            }
+            center.getWorld().getWorldBorder().setSize(getConfig().getDouble("br-border-end"),
+                    getConfig().getLong("br-shrink-seconds"));
+            title("Nether closed", "The border is closing in!", NamedTextColor.RED);
+            sound(Sound.ENTITY_WITHER_SPAWN);
+        }
+    }
+
+    private void refill() {
+        filled.clear();
+        say("The chests have been refilled!", NamedTextColor.GOLD);
+        sound(Sound.BLOCK_CHEST_OPEN);
+    }
+
+    private Location surfaceNearCenter(double radius) {
+        double angle = random.nextDouble() * Math.PI * 2, d = 40 + random.nextDouble() * Math.max(1, radius - 40);
+        int x = center.getBlockX() + (int) (Math.cos(angle) * d), z = center.getBlockZ() + (int) (Math.sin(angle) * d);
+        return new Location(center.getWorld(), x + 0.5, center.getWorld().getHighestBlockYAt(x, z) + 1, z + 0.5);
+    }
+
+    /** A lit portal east of the cornucopia, just outside the protected ring. */
+    private void openPortal() {
+        World world = center.getWorld();
+        int x = center.getBlockX() + 45, z = center.getBlockZ();
+        int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        for (int dx = -1; dx <= 2; dx++)
+            for (int dy = 0; dy <= 4; dy++) {
+                org.bukkit.block.Block b = world.getBlockAt(x + dx, y + dy, z);
+                map.save(b);
+                boolean frame = dx == -1 || dx == 2 || dy == 0 || dy == 4;
+                if (frame) b.setType(Material.OBSIDIAN, false);
+                else b.setBlockData(Bukkit.createBlockData("minecraft:nether_portal[axis=x]"), false);
+            }
+        say("A nether portal opened at X " + x + ", Y " + (y + 1) + ", Z " + z, NamedTextColor.LIGHT_PURPLE);
+    }
+
+    /** Points each player's compass at the closest enemy. */
+    private void track() {
+        for (UUID id : alive) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue;
+            if (!p.getInventory().contains(Material.COMPASS)) p.getInventory().addItem(new ItemStack(Material.COMPASS));
+            alive.stream().map(Bukkit::getPlayer)
+                    .filter(o -> o != null && o != p && o.getWorld().equals(p.getWorld())
+                            && !teams.same(id, o.getUniqueId()))
+                    .min(Comparator.comparingDouble(o -> o.getLocation().distanceSquared(p.getLocation())))
+                    .ifPresent(o -> p.setCompassTarget(o.getLocation()));
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPortal(PlayerPortalEvent e) {
+        if (state == State.IDLE || !alive.contains(e.getPlayer().getUniqueId())) return;
+        boolean returning = e.getFrom().getWorld().getEnvironment() == World.Environment.NETHER;
+        boolean toNether = e.getCause() == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL;
+        if (!returning && !(toNether && netherOpen)) {
+            e.setCancelled(true);
+            e.getPlayer().sendActionBar(Component.text("The portal is closed.", NamedTextColor.RED));
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onRegen(org.bukkit.event.entity.EntityRegainHealthEvent e) {
+        var why = e.getRegainReason();
+        if (state == State.RUNNING && !getConfig().getBoolean("natural-regen")
+                && e.getEntity() instanceof Player
+                && (why == org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.SATIATED
+                || why == org.bukkit.event.entity.EntityRegainHealthEvent.RegainReason.REGEN)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFall(EntityDamageEvent e) {
+        if (state == State.RUNNING && !getConfig().getBoolean("fall-damage") && e.getEntity() instanceof Player
+                && e.getCause() == EntityDamageEvent.DamageCause.FALL) e.setCancelled(true);
+    }
+
     private void eliminate(Player p) {
         if (!alive.remove(p.getUniqueId())) return;
         sound(Sound.ENTITY_GENERIC_EXPLODE);
         say(p.getName() + " has fallen. " + alive.size() + " left.", NamedTextColor.GRAY);
-        boolean oneTeamLeft = duos() && !alive.isEmpty()
+        boolean oneTeamLeft = teamSize > 1 && !alive.isEmpty()
                 && alive.stream().allMatch(id -> teams.same(id, alive.iterator().next()));
         if (alive.size() > 1 && !oneTeamLeft) return;
         state = State.ENDING;
         timer.cancel();
         Player winner = alive.isEmpty() ? null : Bukkit.getPlayer(alive.iterator().next());
         if (winner != null) {
-            String name = duos() ? "Team " + (teams.teams.indexOf(teams.of(winner.getUniqueId())) + 1) : winner.getName();
-            title(name, "wins the Hunger Games!", NamedTextColor.GOLD);
+            String name = teamSize > 1 ? "Team " + (teams.teams.indexOf(teams.of(winner.getUniqueId())) + 1) : winner.getName();
+            title(name, br ? "wins the Battle Royale!" : "wins the Hunger Games!", NamedTextColor.GOLD);
         }
         sound(Sound.UI_TOAST_CHALLENGE_COMPLETE);
         timer = Bukkit.getScheduler().runTaskLater(this, this::reset, 200L);
@@ -318,11 +454,15 @@ public final class HungerGames extends JavaPlugin implements Listener {
                     try { Glow.send(a, b, false); } catch (ReflectiveOperationException ignored) {}
         state = State.IDLE;
         alive.clear();
+        netherOpen = false;
         guard.clear();
         map.restore(center.getWorld());
         WorldBorder border = center.getWorld().getWorldBorder();
         border.setCenter(oldBorderCenter);
         border.setSize(oldBorderSize);
+        border.setDamageBuffer(oldBorderBuffer);
+        teams.teams.clear();
+        teams.refresh();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.isDead()) { needsReset.add(p.getUniqueId()); continue; }
             sendHome(p);
@@ -381,13 +521,29 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onFriendlyFire(EntityDamageByEntityEvent e) {
-        if (duos() && state == State.RUNNING && e.getEntity() instanceof Player victim
+        if (teamSize > 1 && state == State.RUNNING && e.getEntity() instanceof Player victim
                 && e.getDamageSource().getCausingEntity() instanceof Player attacker
                 && attacker != victim && teams.same(victim.getUniqueId(), attacker.getUniqueId())) e.setCancelled(true);
     }
 
+    /** Hurts anyone touching the border, not only players who are already past it. */
+    private void borderDamage() {
+        if (state != State.RUNNING) return;
+        WorldBorder border = center.getWorld().getWorldBorder();
+        double half = border.getSize() / 2;
+        Location middle = border.getCenter();
+        for (UUID id : alive) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.getWorld().equals(center.getWorld())) continue;
+            Location l = p.getLocation();
+            // a player is 0.6 wide, so 0.35 from the edge means they're against it
+            if (Math.max(Math.abs(l.getX() - middle.getX()), Math.abs(l.getZ() - middle.getZ())) >= half - 0.35)
+                p.damage(2);
+        }
+    }
+
     private void glow() {
-        if (!duos() || state == State.IDLE) return;
+        if (teamSize < 2 || state == State.IDLE) return;
         for (UUID id : alive) {
             Player viewer = Bukkit.getPlayer(id);
             Set<UUID> team = teams.of(id);
@@ -420,7 +576,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onPvp(EntityDamageByEntityEvent e) {
-        if (state == State.RUNNING && seconds < getConfig().getInt("grace-seconds")
+        if (state == State.RUNNING && !pvp()
                 && e.getEntity() instanceof Player victim
                 && e.getDamageSource().getCausingEntity() instanceof Player attacker
                 && attacker != victim) e.setCancelled(true);
@@ -428,7 +584,11 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
-        if (state == State.RUNNING) eliminate(e.getEntity());
+        if (state != State.RUNNING) return;
+        Player killer = e.getEntity().getKiller();
+        if (killer != null && killer != e.getEntity() && getConfig().getBoolean("kill-reward"))
+            killer.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE));
+        eliminate(e.getEntity());
     }
 
     @EventHandler
@@ -467,6 +627,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         Player p = e.getPlayer();
         teams.refresh();
         p.discoverRecipe(SmeltersPickaxe.key(this));
+        for (Legendary l : Legendary.values()) p.discoverRecipe(l.key(this));
         if (state != State.IDLE) p.setGameMode(GameMode.SPECTATOR);
         else if (lobby.spawn() != null || (needsReset.contains(p.getUniqueId()) && center != null)) sendHome(p);
     }
@@ -482,7 +643,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (e.getClickedBlock().getState(false) instanceof Container box
                 && (box.getType() == Material.CHEST || box.getType() == Material.BARREL)
                 && filled.add(box.getLocation())) {
-            fill(box.getInventory(), box.getLocation().distance(center) <= 24);
+            fill(box.getInventory(), box.getWorld().equals(center.getWorld()) && box.getLocation().distance(center) <= 24);
         }
     }
 
@@ -500,7 +661,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     private void supplyDrop() {
         World world = center.getWorld();
-        double half = Math.max(5, Math.min(80, world.getWorldBorder().getSize() / 2 - 3));
+        double half = Math.max(5, Math.min(br ? 300 : 80, world.getWorldBorder().getSize() / 2 - 3));
         int x = center.getBlockX() + (int) ((random.nextDouble() * 2 - 1) * half);
         int z = center.getBlockZ() + (int) ((random.nextDouble() * 2 - 1) * half);
         int y = world.getHighestBlockYAt(x, z) + 1;
@@ -540,7 +701,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
                 "GOLDEN_APPLE:2", "ENDER_PEARL:2", "COOKED_BEEF:8"};
         for (int i = 0; i < 5; i++) {
             String[] entry = loot[random.nextInt(loot.length)].split(":");
-            chest.getBlockInventory().addItem(new ItemStack(tier(entry[0]), Integer.parseInt(entry[1])));
+            chest.getBlockInventory().addItem(new ItemStack(Material.valueOf(entry[0]), Integer.parseInt(entry[1])));
         }
         filled.add(block.getLocation()); // so opening it doesn't replace the loot
         block.getWorld().spawn(block.getLocation().add(0.5, 3, 0.5), org.bukkit.entity.Firework.class);
@@ -550,23 +711,27 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     // ---- loot ----
 
+    private static final String[] COMMON = {"BREAD:2", "APPLE:2", "COOKED_CHICKEN:2", "WOODEN_SWORD:1",
+            "STONE_SWORD:1", "STONE_AXE:1", "ARROW:4", "STICK:3", "COAL:2", "LEATHER_HELMET:1",
+            "LEATHER_CHESTPLATE:1", "LEATHER_BOOTS:1", "STRING:2", "FEATHER:2", "SNOWBALL:4"};
+    private static final String[] UNCOMMON = {"BOW:1", "CROSSBOW:1", "SHIELD:1", "IRON_SWORD:1", "IRON_AXE:1",
+            "CHAINMAIL_CHESTPLATE:1", "IRON_HELMET:1", "IRON_BOOTS:1", "RAW_IRON:2", "COOKED_BEEF:3",
+            "WATER_BUCKET:1", "FISHING_ROD:1", "COBWEB:2", "CRAFTING_TABLE:1"};
+    private static final String[] RARE = {"DIAMOND:2", "IRON_CHESTPLATE:1", "IRON_LEGGINGS:1", "DIAMOND_SWORD:1",
+            "DIAMOND_HELMET:1", "GOLDEN_APPLE:1", "ENDER_PEARL:1", "REDSTONE_BLOCK:1", "IRON_BLOCK:1",
+            "FLINT_AND_STEEL:1", "OBSIDIAN:5"};
+
+    /** Mostly basic supplies, some good gear and the odd rare find. The cornucopia is a bit richer. */
     private void fill(Inventory inv, boolean good) {
-        String[] table = good
-                ? new String[]{"IRON_SWORD:1", "DIAMOND_SWORD:1", "IRON_AXE:1", "BOW:1", "CROSSBOW:1", "ARROW:8",
-                        "IRON_HELMET:1", "IRON_CHESTPLATE:1", "IRON_LEGGINGS:1", "IRON_BOOTS:1", "SHIELD:1",
-                        "GOLDEN_APPLE:1", "COOKED_BEEF:6", "ENDER_PEARL:1", "WATER_BUCKET:1"}
-                : new String[]{"IRON_SWORD:1", "DIAMOND_SWORD:1", "IRON_AXE:1", "BOW:1", "CROSSBOW:1", "ARROW:12",
-                        "IRON_CHESTPLATE:1", "IRON_LEGGINGS:1", "DIAMOND_HELMET:1", "DIAMOND_BOOTS:1", "SHIELD:1",
-                        "GOLDEN_APPLE:2", "ENDER_PEARL:2", "COOKED_BEEF:8", "WATER_BUCKET:1",
-                                                "COBWEB:4",
-                        "COAL:3", "RAW_IRON:2", "STICK:2", "CRAFTING_TABLE:1"};
-        if (!shields) table = Arrays.stream(table).filter(x -> !x.startsWith("SHIELD")).toArray(String[]::new);
         inv.clear();
-        int rolls = (good ? 3 : 5) + random.nextInt(3);
+        int rolls = 3 + random.nextInt(3);
         for (int i = 0; i < rolls; i++) {
+            int roll = random.nextInt(100);
+            String[] table = roll < (good ? 50 : 55) ? COMMON : roll < (good ? 86 : 88) ? UNCOMMON : RARE;
             String[] entry = table[random.nextInt(table.length)].split(":");
+            if (!shields && entry[0].equals("SHIELD")) continue;
             inv.setItem(random.nextInt(inv.getSize()),
-                    new ItemStack(tier(entry[0]), Integer.parseInt(entry[1])));
+                    new ItemStack(Material.valueOf(entry[0]), Integer.parseInt(entry[1])));
         }
     }
 

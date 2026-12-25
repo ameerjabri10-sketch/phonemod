@@ -24,10 +24,10 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
 
-/** The vote before each round: map, shields and gear level. */
+/** The vote before each round: map, team size and shields. */
 final class Vote implements Listener, CommandExecutor {
-    /** What won. gear: 0 basic, 1 normal, 2 OP. */
-    record Result(int arena, boolean shields, int gear) {}
+    /** What won. */
+    record Result(int arena, int teamSize, boolean shields) {}
 
     interface Done { void accept(Result result); }
 
@@ -37,11 +37,11 @@ final class Vote implements Listener, CommandExecutor {
             new Option(2, 0, 1, Material.GOLD_BLOCK, "Map: Golden Horn"),
             new Option(4, 0, 2, Material.BLUE_ICE, "Map: Ice Crystal"),
             new Option(6, 0, 3, Material.CRIMSON_NYLIUM, "Map: Nether Pyramid"),
-            new Option(12, 1, 1, Material.SHIELD, "Shields"),
-            new Option(14, 1, 0, Material.BARRIER, "Shieldless"),
-            new Option(20, 2, 0, Material.LEATHER_CHESTPLATE, "Gear: Basic"),
-            new Option(22, 2, 1, Material.IRON_CHESTPLATE, "Gear: Normal"),
-            new Option(24, 2, 2, Material.DIAMOND_CHESTPLATE, "Gear: OP"));
+            new Option(11, 1, 1, Material.IRON_SWORD, "Solo"),
+            new Option(13, 1, 2, Material.PLAYER_HEAD, "Duos"),
+            new Option(15, 1, 3, Material.CAKE, "Trios"),
+            new Option(21, 2, 1, Material.SHIELD, "Shields"),
+            new Option(23, 2, 0, Material.BARRIER, "Shieldless"));
 
     private final class Holder implements InventoryHolder {
         Inventory inventory;
@@ -55,13 +55,15 @@ final class Vote implements Listener, CommandExecutor {
     private BukkitTask timer;
     private Done done;
     private int seconds;
+    private int defaultSize;
 
     Vote(JavaPlugin plugin) { this.plugin = plugin; }
 
     boolean running() { return timer != null; }
 
     /** fixedMap is 0 to let players vote on the map. */
-    void open(int fixedMap, Set<Integer> available, Done whenDone) {
+    void open(int fixedMap, Set<Integer> available, int teamSize, Done whenDone) {
+        defaultSize = teamSize;
         maps.clear();
         if (fixedMap == 0) maps.addAll(available);
         else maps.add(fixedMap);
@@ -88,15 +90,16 @@ final class Vote implements Listener, CommandExecutor {
         if (seconds > 0 && !everyone) return;
 
         int map = winner(0, List.copyOf(maps));
-        Result result = new Result(map, winner(1, List.of(1, 0)) == 1, winner(2, List.of(1, 0, 2)));
+        int size = votes.get(1).isEmpty() ? defaultSize : winner(1, List.of(1, 2, 3));
+        Result result = new Result(map, size, winner(2, List.of(1, 0)) == 1);
         cancel();
         Bukkit.broadcast(Component.text("Vote result: arena " + result.arena() + ", "
-                + (result.shields() ? "shields" : "shieldless") + ", "
-                + List.of("basic", "normal", "OP").get(result.gear()) + " gear", NamedTextColor.GOLD));
+                + HungerGames.modeName(result.teamSize()) + ", "
+                + (result.shields() ? "shields" : "shieldless"), NamedTextColor.GOLD));
         done.accept(result);
     }
 
-    /** Most votes wins and ties are random. With no votes at all, shields and normal gear are used. */
+    /** Most votes wins and ties are random. With no votes, shields are on. */
     private int winner(int group, List<Integer> choices) {
         Map<Integer, Integer> count = new HashMap<>();
         votes.get(group).values().forEach(v -> count.merge(v, 1, Integer::sum));

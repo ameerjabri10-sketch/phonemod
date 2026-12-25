@@ -4,8 +4,9 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 
 ## Build and install
 
-Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.4.jar` to the server's `plugins` directory.
+Install `HungerGames-1.5.jar` on the server and give players
+`HungerGames-textures.zip` to install as a client resource pack for the custom
+item textures.
 
 ## Commands
 
@@ -17,7 +18,6 @@ Run `mvn package` from this project directory, then copy
 - `/hg destroy` — remove them and restore the land.
 - `/hg mode solo|duos` — select a match mode.
 - `/hg gui` — open match settings.
-- `/team invite|accept <player>` and `/team leave` — manage duo teams.
 - `/recipe` — view the custom smelter's pickaxe recipe.
 
 Maven needs access to the PaperMC repository to resolve the Paper API dependency.
@@ -28,3 +28,10 @@ Add 1, 2 or 3 to build, setspawn, start, structures and destroy (default 1). Kee
 15 structure designs; the number built is border-start x 6 / 500 (500 wide = 6).
 
 /hg start opens a 20s vote (map, shields, gear). /hg start 1-3 fixes the map. /vote reopens the menu.
+
+## Battle royale
+/br structures, then /br start (arena 1). 1 min PvP, 15 min grace, then PvP, border and nether for 15 min, then the border closes. 7 structures per 500 border width (max 15).
+
+/lobby takes dead or waiting players to the lobby.
+
+Textures: install HungerGames-textures.zip (the resourcepack folder) on each client or via server.properties.

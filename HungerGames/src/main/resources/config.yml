@@ -15,3 +15,13 @@ twists:
   blackout: true
   swap: true
   tnt: true
+team-size: 1
+compass: true
+natural-regen: true
+fall-damage: true
+kill-reward: false
+br-grace-minutes: 15
+br-nether-minutes: 15
+br-border-size: 1000
+br-border-end: 30
+br-shrink-seconds: 900
