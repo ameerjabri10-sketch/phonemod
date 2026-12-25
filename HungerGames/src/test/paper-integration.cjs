@@ -59,7 +59,7 @@ async function main() {
   const player = await join('PlayerTest');
   command('op AdminTest');
   await until('operator grant', () => log.includes('Made AdminTest a server operator'));
-  await message(player, '/customweapon give PlayerTest', 'permission');
+  await message(player, '/customweapon give PlayerTest', 'Unknown or incomplete command');
   await message(admin, '/customweapon give Nobody', 'not found');
   await message(admin, '/customweapon give PlayerTest not_real', 'Choose vampire');
   await message(admin, '/customweapon give PlayerTest thor', 'Gave 1 legendary');
