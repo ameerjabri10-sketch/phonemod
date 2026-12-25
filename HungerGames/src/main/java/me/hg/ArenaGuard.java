@@ -71,7 +71,7 @@ final class ArenaGuard implements Listener {
     private static boolean creativeOp(Player p) { return p.isOp() && p.getGameMode() == GameMode.CREATIVE; }
 
     private boolean inside(Block b) {
-        for (String key : new String[]{"center", "center2", "center3"}) {
+        for (String key : new String[]{"center", "center2", "center3", "center4"}) {
             Location c = plugin.getConfig().getLocation(key);
             if (c == null || !b.getWorld().equals(c.getWorld())) continue;
             int dy = b.getY() - c.getBlockY();

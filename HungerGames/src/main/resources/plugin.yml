@@ -1,11 +1,11 @@
 name: HungerGames
-version: '1.6'
+version: '1.7'
 main: me.hg.HungerGames
 api-version: '1.21.11'
 commands:
   hg:
     description: Hunger Games controls
-    usage: /hg <build|setspawn|start|structures|destroy> [1-3], /hg <stop|mode solo/duos/trios|gui|lobby>
+    usage: /hg <build|setspawn|start|structures|destroy> [1-4], /hg <stop|mode solo/duos/trios|gui|lobby>
     permission: hg.admin
   vote:
     description: Reopen the round vote

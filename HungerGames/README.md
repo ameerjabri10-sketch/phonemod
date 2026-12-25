@@ -4,9 +4,8 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 
 ## Build and install
 
-Install `HungerGames-1.6.jar` on the server and give players
-`HungerGames-textures.zip` to install as a client resource pack for the custom
-item textures.
+Run `mvn package` from this project directory, then copy
+`target/HungerGames-1.7.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -35,3 +34,7 @@ Add 1, 2 or 3 to build, setspawn, start, structures and destroy (default 1). Kee
 /lobby takes dead or waiting players to the lobby.
 
 Textures: install HungerGames-textures.zip (the resourcepack folder) on each client or via server.properties.
+
+Battle royale uses arena 4 (/hg build 4), at least 600 blocks from the other arenas. /br structures builds around arena 4.
+
+In `/hg gui`, use left/right click on the Thor and Ender Bow cooldown settings to adjust them from 1 to 60 seconds.

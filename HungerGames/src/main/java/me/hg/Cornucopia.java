@@ -29,6 +29,8 @@ final class Cornucopia {
                         ? Material.PRISMARINE_BRICKS : Material.PACKED_ICE;
                 if (arena == 3) m = d > 31 ? Material.GILDED_BLACKSTONE : (d > 15 && d <= 16) || Math.abs(x) == Math.abs(z)
                         ? Material.RED_NETHER_BRICKS : Material.POLISHED_BLACKSTONE_BRICKS;
+                if (arena == 4) m = (d > 15 && d <= 16) || x == 0 || z == 0 ? Material.GOLD_BLOCK
+                        : d <= 15 ? Material.SMOOTH_QUARTZ : Material.DEEPSLATE_TILES;
                 if (d > ARENA_RADIUS - 1) m = Material.RED_CONCRETE; // edge of the unbreakable zone
                 set(w, cx + x, fy, cz + z, m);
                 for (int y = 1; y <= 24; y++) set(w, cx + x, fy + y, cz + z, Material.AIR);
@@ -38,6 +40,7 @@ final class Cornucopia {
 
         if (arena == 2) iceCrown(w, cx, fy, cz);
         else if (arena == 3) netherPyramid(w, cx, fy, cz);
+        else if (arena == 4) royalCitadel(w, cx, fy, cz);
         else goldenHorn(w, cx, fy, cz);
 
         // lantern posts around the plaza
@@ -84,7 +87,7 @@ final class Cornucopia {
                 Material under = arena == 2 ? Material.PACKED_ICE : arena == 3 ? Material.BLACKSTONE : Material.DIRT;
                 for (int y = fy - 6; y < top; y++) set(w, cx + x, y, cz + z, under);
                 set(w, cx + x, top, cz + z, ground);
-                if (arena == 1 && random.nextInt(9) == 0)
+                if ((arena == 1 || arena == 4) && random.nextInt(9) == 0)
                     set(w, cx + x, top + 1, cz + z, random.nextInt(4) == 0 ? Material.DANDELION : Material.SHORT_GRASS);
             }
 
@@ -97,7 +100,7 @@ final class Cornucopia {
             int height = 4 + random.nextInt(5);
             if (i % 4 == 0) { // hay bales, ice spikes or basalt columns
                 Material prop = arena == 2 ? Material.BLUE_ICE : arena == 3 ? Material.BASALT : Material.HAY_BLOCK;
-                for (int h = 0; h < (arena == 1 ? 2 : height + 3); h++) set(w, x, y + h, z, prop);
+                for (int h = 0; h < (arena == 1 || arena == 4 ? 2 : height + 3); h++) set(w, x, y + h, z, prop);
                 continue;
             }
             Material trunk = arena == 2 ? Material.SPRUCE_LOG : arena == 3 ? Material.CRIMSON_STEM : Material.OAK_LOG;
@@ -115,6 +118,42 @@ final class Cornucopia {
                         }
                     }
         }
+    }
+
+    /** Battle royale: four towers joined by arches under a floating crown. */
+    private static void royalCitadel(World w, int cx, int fy, int cz) {
+        int[][] corners = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+        for (int[] c : corners) {
+            for (int y = 1; y <= 14; y++)
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        set(w, cx + c[0] * 10 + dx, fy + y, cz + c[1] * 10 + dz,
+                                y % 7 == 0 ? Material.GOLD_BLOCK : Material.QUARTZ_BRICKS);
+            set(w, cx + c[0] * 10, fy + 15, cz + c[1] * 10, Material.SEA_LANTERN);
+            // diagonal arch from the tower up to the crown
+            for (int i = 0; i <= 20; i++) {
+                double t = i / 20.0;
+                int out = (int) Math.round(10 - 6 * t);
+                int y = fy + 14 + (int) Math.round(5 * Math.sin(t * Math.PI / 2));
+                set(w, cx + c[0] * out, y, cz + c[1] * out, Material.QUARTZ_BRICKS);
+            }
+        }
+        for (int i = -4; i <= 4; i++) {
+            int[][] rim = {{i, -4}, {i, 4}, {-4, i}, {4, i}};
+            for (int[] p : rim) {
+                set(w, cx + p[0], fy + 19, cz + p[1], Material.GOLD_BLOCK);
+                set(w, cx + p[0], fy + 20, cz + p[1], Material.GOLD_BLOCK);
+                if (i % 4 == 0 || Math.abs(i) == 2) {
+                    set(w, cx + p[0], fy + 21, cz + p[1], Material.GOLD_BLOCK);
+                    set(w, cx + p[0], fy + 22, cz + p[1],
+                            i % 4 == 0 ? Material.DIAMOND_BLOCK : Material.REDSTONE_BLOCK);
+                }
+            }
+        }
+        for (int y = 1; y <= 3; y++)
+            for (int x = -4 + y; x <= 4 - y; x++)
+                for (int z = -4 + y; z <= 4 - y; z++) set(w, cx + x, fy + y, cz + z, Material.GOLD_BLOCK);
+        set(w, cx, fy + 4, cz, Material.SEA_LANTERN);
     }
 
     private static void goldenHorn(World w, int cx, int fy, int cz) {

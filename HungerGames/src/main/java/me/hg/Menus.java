@@ -46,7 +46,9 @@ final class Menus implements Listener {
             new Setting(41, Material.NETHERRACK, "br-nether-minutes", "BR nether time (min)", 1, 5, 30),
             new Setting(42, Material.WHITE_BED, "br-grace-minutes", "BR grace (min)", 1, 1, 30),
             new Setting(43, Material.FILLED_MAP, "br-border-size", "BR border size", 100, 500, 2000),
-            new Setting(44, Material.PISTON, "br-shrink-seconds", "BR shrink time (s)", 60, 120, 1800));
+            new Setting(44, Material.PISTON, "br-shrink-seconds", "BR shrink time (s)", 60, 120, 1800),
+            new Setting(45, Material.DIAMOND_AXE, "legendary-cooldowns.thor-seconds", "Thor cooldown (s)", 1, 1, 60),
+            new Setting(46, Material.BOW, "legendary-cooldowns.ender-bow-seconds", "Ender Bow cooldown (s)", 1, 1, 60));
 
     private record Toggle(int slot, Material icon, String key, String label, String about) {}
 
@@ -57,20 +59,28 @@ final class Menus implements Listener {
             new Toggle(39, Material.GOLDEN_APPLE, "kill-reward", "Kill reward", "Golden apple for each kill"));
 
     private final HungerGames plugin;
+    private final Recipes recipes;
     private final BooleanSupplier idle;
 
-    Menus(HungerGames plugin, BooleanSupplier idle) { this.plugin = plugin; this.idle = idle; }
+    Menus(HungerGames plugin, BooleanSupplier idle) {
+        this.plugin = plugin;
+        this.idle = idle;
+        this.recipes = new Recipes(plugin);
+    }
+
+    Recipes recipes() { return recipes; }
+
 
     void openSettings(Player p) {
         Holder h = new Holder(-2);
-        h.inventory = Bukkit.createInventory(h, 45, Component.text("Match settings"));
+        h.inventory = Bukkit.createInventory(h, 54, Component.text("Match settings"));
         draw(h.inventory);
         p.openInventory(h.inventory);
     }
 
     private void draw(Inventory inv) {
         for (Setting s : SETTINGS)
-            inv.setItem(s.slot(), icon(s.icon(), s.label() + ": " + plugin.getConfig().getInt(s.key()),
+            inv.setItem(s.slot(), icon(s.icon(), s.label() + ": " + settingValue(s),
                     "Left click +" + s.step(), "Right click -" + s.step()));
         for (Twist t : Twist.values())
             inv.setItem(29 + t.ordinal(), icon(t.icon,
@@ -83,14 +93,17 @@ final class Menus implements Listener {
         inv.setItem(16, icon(Material.PLAYER_HEAD, "Default mode: " + HungerGames.modeName(size), "Click to switch"));
     }
 
-    private record Recipe(ItemStack result, String[] shape, Map<Character, Material> ingredients) {}
+    private int settingValue(Setting setting) {
+        int defaultValue = setting.key().equals("legendary-cooldowns.thor-seconds") ? 5
+                : setting.key().equals("legendary-cooldowns.ender-bow-seconds") ? 10 : 0;
+        return defaultValue == 0 ? plugin.getConfig().getInt(setting.key())
+                : plugin.getConfig().getInt(setting.key(), defaultValue);
+    }
 
-    private List<Recipe> recipes() {
-        List<Recipe> all = new ArrayList<>();
-        all.add(new Recipe(SmeltersPickaxe.create(plugin), new String[]{"CCC", "RSR", " S "},
-                Map.of('C', Material.COAL, 'R', Material.RAW_IRON, 'S', Material.STICK)));
-        for (Legendary l : Legendary.values()) all.add(new Recipe(l.create(plugin), l.shape, l.ingredients));
-        return all;
+    private static final int[] GRID = {2, 3, 4, 11, 12, 13, 20, 21, 22};
+
+    private static boolean canEdit(Player p) {
+        return p.getGameMode() == org.bukkit.GameMode.CREATIVE && p.hasPermission("hg.admin");
     }
 
     void openRecipe(Player p) { openRecipe(p, -1); }
@@ -108,10 +121,9 @@ final class Menus implements Listener {
         h.inventory = Bukkit.createInventory(h, 27, Component.text("Custom recipes"));
         ItemStack filler = icon(Material.GRAY_STAINED_GLASS_PANE, " ");
         for (int i = 0; i < 27; i++) h.inventory.setItem(i, filler);
-        List<Recipe> all = recipes();
         if (page < 0) {
-            for (int i = 0; i < all.size(); i++) {
-                ItemStack item = all.get(i).result();
+            for (int i = 0; i < recipes.size(); i++) {
+                ItemStack item = recipes.result(i);
                 ItemMeta meta = item.getItemMeta();
                 List<Component> lore = new ArrayList<>(meta.lore() == null ? List.of() : meta.lore());
                 lore.add(Component.text("Click to see the recipe", NamedTextColor.YELLOW));
@@ -120,14 +132,15 @@ final class Menus implements Listener {
                 h.inventory.setItem(11 + i, item);
             }
         } else {
-            Recipe recipe = all.get(page);
-            for (int i = 0; i < 9; i++) {
-                int row = i / 3;
-                char c = row < recipe.shape().length ? recipe.shape()[row].charAt(i % 3) : ' ';
-                Material m = recipe.ingredients().get(c);
-                h.inventory.setItem(2 + i % 3 + 9 * row, m == null ? null : new ItemStack(m));
+            Material[] grid = recipes.grid(page);
+            for (int i = 0; i < 9; i++)
+                h.inventory.setItem(GRID[i], grid[i] == null ? null : new ItemStack(grid[i]));
+            h.inventory.setItem(15, recipes.result(page));
+            if (canEdit(p)) {
+                h.inventory.setItem(26, icon(Material.LIME_DYE, "Save recipe",
+                        "Pick up an item from your inventory,", "then click a grid slot.", "Click with nothing to clear it."));
+                h.inventory.setItem(8, icon(Material.RED_DYE, "Reset to default"));
             }
-            h.inventory.setItem(15, recipe.result());
             h.inventory.setItem(18, icon(Material.ARROW, "Back"));
         }
         p.openInventory(h.inventory);
@@ -145,11 +158,17 @@ final class Menus implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         if (!(e.getView().getTopInventory().getHolder(false) instanceof Holder h)) return;
+        // while editing, let creative admins pick items up from their own inventory
+        if (h.page >= 0 && e.getWhoClicked() instanceof Player editor && canEdit(editor)
+                && e.getClickedInventory() != null && e.getClickedInventory() != h.inventory
+                && (e.getClick() == org.bukkit.event.inventory.ClickType.LEFT
+                || e.getClick() == org.bukkit.event.inventory.ClickType.RIGHT)) return;
         e.setCancelled(true);
         if (e.getClickedInventory() != h.inventory) return;
         if (h.page != -2) {
             if (!(e.getWhoClicked() instanceof Player viewer)) return;
-            int next = h.page == -1 && e.getSlot() >= 11 && e.getSlot() < 11 + recipes().size() ? e.getSlot() - 11
+            if (h.page >= 0 && canEdit(viewer)) edit(viewer, h, e);
+            int next = h.page == -1 && e.getSlot() >= 11 && e.getSlot() < 11 + recipes.size() ? e.getSlot() - 11
                     : h.page >= 0 && e.getSlot() == 18 ? -1 : -2;
             if (next != -2) Bukkit.getScheduler().runTask(plugin, () -> openRecipe(viewer, next));
             return;
@@ -173,12 +192,32 @@ final class Menus implements Listener {
         } else {
             Setting s = SETTINGS.stream().filter(x -> x.slot() == e.getSlot()).findFirst().orElse(null);
             if (s == null) return;
-            int value = plugin.getConfig().getInt(s.key()) + (e.isRightClick() ? -s.step() : s.step());
+            int value = settingValue(s) + (e.isRightClick() ? -s.step() : s.step());
             plugin.getConfig().set(s.key(), Math.max(s.min(), Math.min(s.max(), value)));
             plugin.saveConfig();
         }
         draw(h.inventory);
         p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1f);
+    }
+
+    private void edit(Player p, Holder h, InventoryClickEvent e) {
+        int slot = e.getSlot();
+        if (java.util.Arrays.stream(GRID).anyMatch(g -> g == slot)) {
+            ItemStack held = e.getCursor();
+            h.inventory.setItem(slot, held == null || held.getType().isAir() ? null : new ItemStack(held.getType()));
+        } else if (slot == 26) {
+            Material[] grid = new Material[9];
+            for (int i = 0; i < 9; i++) {
+                ItemStack item = h.inventory.getItem(GRID[i]);
+                grid[i] = item == null ? null : item.getType();
+            }
+            boolean saved = recipes.save(h.page, grid);
+            p.sendMessage(Component.text(saved ? "Recipe saved." : "A recipe needs at least one item.",
+                    saved ? NamedTextColor.GREEN : NamedTextColor.RED));
+        } else if (slot == 8) {
+            recipes.reset(h.page);
+            Bukkit.getScheduler().runTask(plugin, () -> openRecipe(p, h.page));
+        }
     }
 
     @EventHandler

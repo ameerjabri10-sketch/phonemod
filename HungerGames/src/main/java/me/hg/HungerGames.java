@@ -55,7 +55,9 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private void openVote(CommandSender sender, int fixedMap, boolean royale) {
         if (state != State.IDLE || vote.running()) { fail(sender, "A game or vote is already running."); return; }
         Set<Integer> maps = new TreeSet<>();
-        for (int n = 1; n <= 3; n++) if (getConfig().getLocation(key(n)) != null) maps.add(n);
+        for (int n = 1; n <= 4; n++) if (getConfig().getLocation(key(n)) != null) maps.add(n);
+        if (fixedMap == 0) maps.remove(4); // arena 4 is kept for battle royale
+        if (fixedMap == 4 && getConfig().getLocation(key(4)) != null) maps.add(4); // battle royale only
         if (maps.isEmpty() || (fixedMap != 0 && !maps.contains(fixedMap))) {
             fail(sender, "That arena isn't set. Use /hg build first.");
             return;
@@ -99,9 +101,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(guard, this);
         getServer().getPluginManager().registerEvents(menus, this);
         getServer().getPluginManager().registerEvents(new SmeltersPickaxe(this), this);
-        Bukkit.addRecipe(SmeltersPickaxe.recipe(this));
+        menus.recipes().registerAll();
         getServer().getPluginManager().registerEvents(new LegendaryEffects(this), this);
-        for (Legendary l : Legendary.values()) Bukkit.addRecipe(l.recipe(this));
         getCommand("br").setExecutor(this);
         getCommand("lobby").setExecutor(this);
         getCommand("vote").setExecutor(vote);
@@ -132,10 +133,10 @@ public final class HungerGames extends JavaPlugin implements Listener {
             return true;
         }
         if (command.getName().equalsIgnoreCase("br")) {
-            if (sub.equals("start")) openVote(sender, 1, true);
+            if (sub.equals("start")) openVote(sender, 4, true);
             else if (sub.equals("stop")) return onCommand(sender, getCommand("hg"), "hg", new String[]{"stop"});
             else if (sub.equals("structures") || sub.equals("destroy"))
-                structures(sender, sub, 1, getConfig().getDouble("br-border-size"));
+                structures(sender, sub, 4, getConfig().getDouble("br-border-size"));
             else return false;
             return true;
         }
@@ -163,7 +164,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
         if (sub.equals("start")) {
             int n = arena(args);
-            if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
+            if (n == 0) return fail(sender, "Pick arena 1 to 4.");
             openVote(sender, args.length < 2 ? 0 : n, false);
             return true;
         }
@@ -177,7 +178,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
         if (sub.equals("structures") || sub.equals("destroy")) {
             int n = arena(args);
-            if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
+            if (n == 0) return fail(sender, "Pick arena 1 to 4.");
             structures(sender, sub, n, getConfig().getDouble("border-start"));
             return true;
         }
@@ -186,11 +187,12 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (state != State.IDLE) return fail(sender, "Stop the game first.");
         Location l = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
         int n = arena(args);
-        if (n == 0) return fail(sender, "Pick arena 1, 2 or 3.");
-        for (int other = 1; other <= 3; other++) {
+        if (n == 0) return fail(sender, "Pick arena 1 to 4.");
+        for (int other = 1; other <= 4; other++) {
             Location o = getConfig().getLocation(key(other));
-            if (other != n && o != null && o.getWorld().equals(l.getWorld()) && o.distance(l) < 350)
-                return fail(sender, "Too close to arena " + other + ". Move at least 350 blocks away.");
+            if (other != n && o != null && o.getWorld().equals(l.getWorld()) && o.distance(l) < (n == 4 || other == 4 ? 600 : 350)) // battle royale needs more room
+                return fail(sender, "Too close to arena " + other + ". Move at least "
+                        + (n == 4 || other == 4 ? 600 : 350) + " blocks away.");
         }
         getConfig().set(key(n), l);
         saveConfig();
@@ -230,7 +232,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     private int arena(String[] args) {
         if (args.length < 2) return 1;
-        return args[1].matches("[1-3]") ? Integer.parseInt(args[1]) : 0;
+        return args[1].matches("[1-4]") ? Integer.parseInt(args[1]) : 0;
     }
 
     /** Arena 1 keeps the old config key, so an arena you already built still works. */

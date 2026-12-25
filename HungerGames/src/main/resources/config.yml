@@ -25,3 +25,6 @@ br-nether-minutes: 15
 br-border-size: 1000
 br-border-end: 30
 br-shrink-seconds: 900
+legendary-cooldowns:
+  thor-seconds: 5
+  ender-bow-seconds: 10

@@ -1,6 +1,11 @@
 package me.hg;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Particle;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.LivingEntity;
@@ -15,6 +20,10 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 final class LegendaryEffects implements Listener {
     private final Plugin plugin;
@@ -36,11 +45,39 @@ final class LegendaryEffects implements Listener {
         var held = p.getInventory().getItemInMainHand();
         if (Legendary.VAMPIRE.is(plugin, held)) {
             p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(), p.getHealth() + 2));
+            if (Math.random() < 0.15) bleed(target, p);
         } else if (Legendary.THOR.is(plugin, held) && p.getCooldown(held.getType()) == 0) {
             target.getWorld().strikeLightningEffect(target.getLocation());
             e.setDamage(e.getDamage() + 4);
-            p.setCooldown(held.getType(), 100);
+            p.setCooldown(held.getType(),
+                    Math.max(1, Math.min(60,
+                            plugin.getConfig().getInt("legendary-cooldowns.thor-seconds", 5))) * 20);
         }
+    }
+
+    private final Set<UUID> bleeding = new HashSet<>();
+
+    /** 2 hearts over 4 seconds. Bleeds don't stack. */
+    private void bleed(LivingEntity target, Player attacker) {
+        if (!bleeding.add(target.getUniqueId())) return;
+        if (target instanceof Player victim)
+            victim.sendActionBar(Component.text("You're bleeding!", NamedTextColor.DARK_RED));
+        attacker.sendActionBar(Component.text("Bleed!", NamedTextColor.RED));
+        int[] ticks = {0};
+        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            boolean gone = target.isDead() || !target.isValid()
+                    || (target instanceof Player pl && (!pl.isOnline() || pl.getGameMode() == GameMode.SPECTATOR));
+            if (!gone) {
+                target.getWorld().spawnParticle(Particle.DUST, target.getLocation().add(0, 1, 0), 20,
+                        0.3, 0.4, 0.3, new Particle.DustOptions(Color.fromRGB(150, 0, 0), 1.2f));
+                target.setNoDamageTicks(0);
+                target.damage(1); // half a heart, four times
+            }
+            if (gone || ++ticks[0] >= 4) {
+                bleeding.remove(target.getUniqueId());
+                task.cancel();
+            }
+        }, 20L, 20L);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -48,7 +85,9 @@ final class LegendaryEffects implements Listener {
         if (e.getEntity() instanceof Player p && Legendary.ENDER_BOW.is(plugin, e.getBow())
                 && p.getCooldown(e.getBow().getType()) == 0) {
             e.getProjectile().getPersistentDataContainer().set(enderArrow, PersistentDataType.BYTE, (byte) 1);
-            p.setCooldown(e.getBow().getType(), 200);
+            p.setCooldown(e.getBow().getType(),
+                    Math.max(1, Math.min(60,
+                            plugin.getConfig().getInt("legendary-cooldowns.ender-bow-seconds", 10))) * 20);
         }
     }
 
