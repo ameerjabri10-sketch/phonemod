@@ -25,6 +25,26 @@ jobs:
           java -cp target/classes:target/test-classes me.hg.LegendaryCraftsTest
           cd resourcepack
           zip -qr ../target/HungerGames-textures.zip .
+      - name: Test on isolated Paper server
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 12
+        run: |
+          mkdir -p "$RUNNER_TEMP/hg-server/plugins/HungerGames" "$RUNNER_TEMP/hg-client"
+          python3 - <<'PY'
+          import json, os, urllib.request
+          headers = {'User-Agent': 'HungerGamesIntegrationTest/1.0 (https://github.com/ameerjabri10-sketch/phonemod)'}
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=90) as r:
+                  return r.read()
+          builds = json.loads(get('https://fill.papermc.io/v3/projects/paper/versions/1.21.11/builds'))
+          stable = next(b for b in builds if b['channel'] == 'STABLE')
+          jar = get(stable['downloads']['server:default']['url'])
+          with open(os.path.join(os.environ['RUNNER_TEMP'], 'hg-server', 'paper.jar'), 'wb') as f:
+              f.write(jar)
+          PY
+          cp HungerGames/target/HungerGames-*.jar "$RUNNER_TEMP/hg-server/plugins/"
+          npm install --prefix "$RUNNER_TEMP/hg-client" --no-save --ignore-scripts --no-audit --no-fund mineflayer@4.39.1
+          NODE_PATH="$RUNNER_TEMP/hg-client/node_modules" node HungerGames/src/test/paper-integration.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: HungerGames
