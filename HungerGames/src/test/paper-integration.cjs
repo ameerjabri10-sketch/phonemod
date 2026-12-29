@@ -111,7 +111,7 @@ async function main() {
   await until('legendaries on', () => config().includes('legendaries-enabled: true'));
   await click(31);
   for (const slot of [10, 11, 12, 13, 14, 15, 16, 19, 20, 21]) await admin.clickWindow(slot, 0, 0);
-  await until('all extras enabled', () => (config().split('extras:')[1].match(/: true/g) || []).length >= 10);
+  await until('all extras enabled', () => ((config().split('extras:')[1] || '').match(/: true/g) || []).length >= 10);
   admin.closeWindow(window);
   await message(admin, '/hg build 4', 'Arena center saved');
   const votes = [admin, player].map(bot => new Promise(resolve => bot.once('windowOpen', resolve)));
