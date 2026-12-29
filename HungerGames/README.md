@@ -5,7 +5,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 ## Build and install
 
 Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.9.jar` to the server's `plugins` directory.
+`target/HungerGames-1.10.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -27,7 +27,7 @@ Add 1, 2 or 3 to build, setspawn, start, structures and destroy (default 1). Kee
 
 15 structure designs; the number built is border-start x 6 / 500 (500 wide = 6).
 
-/hg start opens a vote (map, shields, team size). /hg start 1-3 fixes the map. /vote reopens the menu.
+/hg start opens a vote (map, shields, team size, gear). Gear is Basic, Normal (the default) or OP and changes the weapons and armor in chests and supply drops. /hg start 1-3 fixes the map. /vote reopens the menu.
 
 ## Battle royale
 /br structures, then /br start (arena 4). By default there is 1 min PvP, 15 min grace, then PvP, border and nether for 15 min, then the border closes. 7 structures per 500 border width (max 15).

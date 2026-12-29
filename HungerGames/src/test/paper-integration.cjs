@@ -54,7 +54,7 @@ async function open(bot, cmd) {
 }
 async function main() {
   await until('server startup', () => /Done \([0-9.]+s\)!/.test(log), 180000);
-  assert.match(log, /Enabling HungerGames v1\.9/);
+  assert.match(log, /Enabling HungerGames v1\.10/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
   command('op AdminTest');
@@ -97,8 +97,13 @@ async function main() {
     fs.readFileSync(path.join(dir, 'plugins/HungerGames/config.yml'), 'utf8').includes('regen: false'));
   admin.closeWindow(window);
   await message(admin, '/hg build 4', 'Arena center saved');
+  const votes = [admin, player].map(bot => new Promise(resolve => bot.once('windowOpen', resolve)));
   admin.chat('/br start');
-  await until('battle royale vote result', () => log.includes('Vote result: arena 4'), 30000);
+  const ballots = await Promise.all(votes);
+  assert.equal(ballots[0].inventoryStart, 36);
+  await admin.clickWindow(33, 0, 0);
+  await player.clickWindow(33, 0, 0);
+  await until('gear vote result', () => /Vote result: arena 4.*OP gear/.test(log), 30000);
   await sleep(8000);
   command('clear AdminTest');
   command('give AdminTest diamond 6');

@@ -55,6 +55,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private ArenaGuard guard;
     private final Vote vote = new Vote(this);
     private boolean shields = true;
+    private int gear = Gear.NORMAL;
     private int teamSize = 1;
     private boolean br, netherOpen;
     private int brOpeningSeconds() { return Math.max(15, getConfig().getInt("br-opening-seconds", 60)); }
@@ -73,6 +74,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (ready < 2 || ready > Cornucopia.PEDESTALS) { fail(sender, "Need 2 to 24 players."); return; }
         vote.open(fixedMap, maps, getConfig().getInt("team-size"), result -> {
             shields = result.shields();
+            gear = result.gear();
             teamSize = result.teamSize();
             br = royale;
             start(sender, result.arena());
@@ -799,7 +801,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
                 "GOLDEN_APPLE:2", "ENDER_PEARL:2", "COOKED_BEEF:8"};
         for (int i = 0; i < 5; i++) {
             String[] entry = loot[random.nextInt(loot.length)].split(":");
-            chest.getBlockInventory().addItem(new ItemStack(Material.valueOf(entry[0]), Integer.parseInt(entry[1])));
+            chest.getBlockInventory().addItem(
+                    new ItemStack(Material.valueOf(Gear.tier(entry[0], gear)), Integer.parseInt(entry[1])));
         }
         filled.add(block.getLocation()); // so opening it doesn't replace the loot
         block.getWorld().spawn(block.getLocation().add(0.5, 3, 0.5), org.bukkit.entity.Firework.class);
@@ -829,7 +832,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
             String[] entry = table[random.nextInt(table.length)].split(":");
             if (!shields && entry[0].equals("SHIELD")) continue;
             inv.setItem(random.nextInt(inv.getSize()),
-                    new ItemStack(Material.valueOf(entry[0]), Integer.parseInt(entry[1])));
+                    new ItemStack(Material.valueOf(Gear.tier(entry[0], gear)), Integer.parseInt(entry[1])));
         }
     }
 
