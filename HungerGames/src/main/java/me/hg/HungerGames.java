@@ -54,6 +54,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private final Lobby lobby = new Lobby(this);
     private ArenaGuard guard;
     private Extras extras;
+    private Leaderboard leaderboard;
     private final Vote vote = new Vote(this);
     private boolean shields = true;
     private int gear = Gear.NORMAL;
@@ -162,6 +163,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(new LegendaryEffects(this), this);
         extras = new Extras(this, p -> state == State.RUNNING && alive.contains(p.getUniqueId()));
         getServer().getPluginManager().registerEvents(extras, this);
+        leaderboard = new Leaderboard(this);
+        getCommand("leaderboard").setExecutor(leaderboard);
         getCommand("br").setExecutor(this);
         getCommand("lobby").setExecutor(this);
         getCommand("vote").setExecutor(vote);
@@ -174,6 +177,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (state != State.IDLE) reset();
+        if (leaderboard != null) leaderboard.remove();
     }
 
     @Override
@@ -554,6 +558,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
             String name = teamSize > 1 ? "Team " + (teams.teams.indexOf(teams.of(winner.getUniqueId())) + 1) : winner.getName();
             title(name, br ? "wins the Battle Royale!" : "wins the Hunger Games!", NamedTextColor.GOLD);
             extras.win(winner);
+            leaderboard.addWins(teamSize > 1 ? teams.of(winner.getUniqueId()) : List.of(winner.getUniqueId()));
         }
         sound(Sound.UI_TOAST_CHALLENGE_COMPLETE);
         timer = Bukkit.getScheduler().runTaskLater(this, this::reset, 200L);

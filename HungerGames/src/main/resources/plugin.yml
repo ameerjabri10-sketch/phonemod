@@ -1,5 +1,5 @@
 name: HungerGames
-version: '1.11'
+version: '1.12'
 main: me.hg.HungerGames
 api-version: '1.21.11'
 commands:
@@ -22,6 +22,9 @@ commands:
     description: Give legendary items to a player
     usage: /customweapon give <player> [vampire|thor|ender_bow|hermes|all]
     permission: hg.admin
+  leaderboard:
+    description: Place the top wins board (ops), or see it in chat
+    usage: /leaderboard [remove]
 permissions:
   hg.admin:
     default: op

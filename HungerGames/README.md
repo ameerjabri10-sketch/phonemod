@@ -5,7 +5,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 ## Build and install
 
 Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.11.jar` to the server's `plugins` directory.
+`target/HungerGames-1.12.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -35,6 +35,9 @@ Add 1, 2 or 3 to build, setspawn, start, structures and destroy (default 1). Kee
 During a battle royale, each legendary can only be crafted once. The server announces the craft and plays a sound; the limit resets when the round ends. Click the crafting result with an empty cursor rather than shift-clicking. Automated crafters cannot craft legendaries during a round.
 
 /lobby takes dead or waiting players to the lobby.
+
+## Leaderboard
+Ops type /leaderboard to place a floating top 10 wins board where they stand (/leaderboard remove takes it away). Other players see the list in chat. Wins are saved in `leaderboard.yml`; a team win counts for every teammate.
 
 Textures: install HungerGames-textures.zip (the resourcepack folder) on each client or via server.properties.
 
