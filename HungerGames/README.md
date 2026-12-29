@@ -5,7 +5,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 ## Build and install
 
 Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.10.jar` to the server's `plugins` directory.
+`target/HungerGames-1.11.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -40,6 +40,8 @@ Textures: install HungerGames-textures.zip (the resourcepack folder) on each cli
 
 Battle royale uses arena 4 (/hg build 4), at least 600 blocks from the other arenas. /br structures builds around arena 4.
 
-In `/hg gui`, choose Game Rules, Battle Royale, or Twists to find settings by category. Left/right click numeric settings to adjust them, and click switches to toggle them. The new Second Wind, Power Surge, Quick Hands, and Fireproof twists are off by default.
+In `/hg gui`, choose Game Rules, Battle Royale, Twists, or Extras to find settings by category. Left/right click numeric settings to adjust them, and click switches to toggle them. The new Second Wind, Power Surge, Quick Hands, and Fireproof twists are off by default.
+
+Extras (all off by default): death lightning, player heads, starter kit, night vision, double hearts, no hunger, auto smelt, kill streak messages, final 3 glow and winner fireworks. The main screen also has a Legendaries switch that turns legendary crafting, powers and `/customweapon` on or off.
 
 The Ender Bow's corrected appearance requires the updated `HungerGames-textures.zip` resource pack on clients.

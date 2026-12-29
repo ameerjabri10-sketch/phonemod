@@ -77,7 +77,7 @@ final class Menus implements Listener {
 
     Recipes recipes() { return recipes; }
 
-    private static final int SETTINGS_HOME = -2, GAME_RULES = -3, BATTLE_ROYALE = -4, TWISTS = -5;
+    private static final int SETTINGS_HOME = -2, GAME_RULES = -3, BATTLE_ROYALE = -4, TWISTS = -5, EXTRAS = -6;
     private static final int[] MENU_SLOTS = {
             10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43
@@ -93,6 +93,7 @@ final class Menus implements Listener {
             case GAME_RULES -> "Game rules";
             case BATTLE_ROYALE -> "Battle royale settings";
             case TWISTS -> "Twist settings";
+            case EXTRAS -> "Extras";
             default -> "Match settings";
         };
         h.inventory = Bukkit.createInventory(h, 54, Component.text(title));
@@ -116,6 +117,10 @@ final class Menus implements Listener {
             inv.setItem(20, icon(Material.COMPARATOR, "Game rules", "Match, loot, and weapon settings"));
             inv.setItem(22, icon(Material.FILLED_MAP, "Battle royale", "Border, PvP, and nether settings"));
             inv.setItem(24, icon(Material.NETHER_STAR, "Twists", "Choose which random events can happen"));
+            inv.setItem(31, icon(Material.CHEST_MINECART, "Extras", "10 more match options"));
+            boolean legendaries = plugin.getConfig().getBoolean("legendaries-enabled");
+            inv.setItem(40, icon(legendaries ? Material.LIME_DYE : Material.GRAY_DYE,
+                    "Legendaries: " + (legendaries ? "ON" : "OFF"), "Legendary crafting and powers", "Click to toggle"));
             return;
         }
         inv.setItem(49, icon(Material.ARROW, "Back", "Return to match settings"));
@@ -124,7 +129,12 @@ final class Menus implements Listener {
         for (Setting s : settings)
             inv.setItem(MENU_SLOTS[index++], icon(s.icon(), s.label() + ": " + settingValue(s),
                     "Left click +" + s.step(), "Right click -" + s.step()));
-        if (h.page == TWISTS) {
+        if (h.page == EXTRAS) {
+            for (Extra x : Extra.values())
+                inv.setItem(MENU_SLOTS[index++], icon(x.icon,
+                        x.title + ": " + (plugin.getConfig().getBoolean(x.key) ? "ON" : "OFF"),
+                        x.description, "Click to toggle"));
+        } else if (h.page == TWISTS) {
             for (Twist t : Twist.values())
                 inv.setItem(MENU_SLOTS[index++], icon(t.icon,
                         t.title + ": " + (plugin.getConfig().getBoolean(t.key) ? "ON" : "OFF"),
@@ -225,9 +235,14 @@ final class Menus implements Listener {
                 case 20 -> GAME_RULES;
                 case 22 -> BATTLE_ROYALE;
                 case 24 -> TWISTS;
+                case 31 -> EXTRAS;
                 default -> SETTINGS_HOME;
             };
             if (page != SETTINGS_HOME) Bukkit.getScheduler().runTask(plugin, () -> openSettings(p, page));
+            else if (e.getSlot() == 40) {
+                if (!idle.getAsBoolean()) p.sendMessage(Component.text("Stop the game first.", NamedTextColor.RED));
+                else toggle(p, h, "legendaries-enabled");
+            }
             return;
         }
         if (e.getSlot() == 49) {
@@ -257,9 +272,22 @@ final class Menus implements Listener {
             Twist t = Twist.values()[index - settings.size()];
             plugin.getConfig().set(t.key, !plugin.getConfig().getBoolean(t.key));
             plugin.saveConfig();
+        } else if (h.page == EXTRAS && index < Extra.values().length) {
+            toggle(p, h, Extra.values()[index].key);
+            return;
         } else {
             return;
         }
+        refresh(p, h);
+    }
+
+    private void toggle(Player p, Holder h, String key) {
+        plugin.getConfig().set(key, !plugin.getConfig().getBoolean(key));
+        plugin.saveConfig();
+        refresh(p, h);
+    }
+
+    private void refresh(Player p, Holder h) {
         draw(h);
         p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.5f, 1f);
     }

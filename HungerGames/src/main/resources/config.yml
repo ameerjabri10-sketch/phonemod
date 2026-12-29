@@ -19,6 +19,18 @@ twists:
   strength: false
   haste: false
   fire-resistance: false
+legendaries-enabled: true
+extras:
+  death-lightning: false
+  player-heads: false
+  starter-kit: false
+  night-vision: false
+  double-health: false
+  no-hunger: false
+  auto-smelt: false
+  kill-streaks: false
+  final-glow: false
+  winner-fireworks: false
 team-size: 1
 compass: true
 natural-regen: true

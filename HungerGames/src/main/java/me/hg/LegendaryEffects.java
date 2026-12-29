@@ -33,6 +33,7 @@ final class LegendaryEffects implements Listener {
         this.plugin = plugin;
         this.enderArrow = new NamespacedKey(plugin, "ender_arrow");
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!enabled()) return;
             for (Player p : Bukkit.getOnlinePlayers())
                 if (Legendary.HERMES.is(plugin, p.getInventory().getBoots()))
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 1));
@@ -41,7 +42,7 @@ final class LegendaryEffects implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
-        if (!(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity target)) return;
+        if (!enabled() || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity target)) return;
         var held = p.getInventory().getItemInMainHand();
         if (Legendary.VAMPIRE.is(plugin, held)) {
             p.setHealth(Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(), p.getHealth() + 2));
@@ -54,6 +55,8 @@ final class LegendaryEffects implements Listener {
                             plugin.getConfig().getInt("legendary-cooldowns.thor-seconds", 5))) * 20);
         }
     }
+
+    private boolean enabled() { return plugin.getConfig().getBoolean("legendaries-enabled"); }
 
     private final Set<UUID> bleeding = new HashSet<>();
 
@@ -82,7 +85,7 @@ final class LegendaryEffects implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onShoot(EntityShootBowEvent e) {
-        if (e.getEntity() instanceof Player p && Legendary.ENDER_BOW.is(plugin, e.getBow())
+        if (enabled() && e.getEntity() instanceof Player p && Legendary.ENDER_BOW.is(plugin, e.getBow())
                 && p.getCooldown(e.getBow().getType()) == 0) {
             e.getProjectile().getPersistentDataContainer().set(enderArrow, PersistentDataType.BYTE, (byte) 1);
             p.setCooldown(e.getBow().getType(),

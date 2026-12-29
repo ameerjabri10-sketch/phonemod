@@ -53,6 +53,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     private final Lobby lobby = new Lobby(this);
     private ArenaGuard guard;
+    private Extras extras;
     private final Vote vote = new Vote(this);
     private boolean shields = true;
     private int gear = Gear.NORMAL;
@@ -88,6 +89,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onCraftShield(PrepareItemCraftEvent e) {
+        if (!legendariesEnabled() && legendaryRecipe(e.getRecipe()) != null) e.getInventory().setResult(null);
         if (state != State.IDLE && !shields && e.getInventory().getResult() != null
                 && e.getInventory().getResult().getType() == Material.SHIELD) e.getInventory().setResult(null);
         Legendary legendary = legendaryRecipe(e.getRecipe());
@@ -133,8 +135,10 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void blockAutomatedLegendaryCraft(CrafterCraftEvent e) {
-        if (brRound() && legendaryRecipe(e.getRecipe()) != null) e.setCancelled(true);
+        if ((brRound() || !legendariesEnabled()) && legendaryRecipe(e.getRecipe()) != null) e.setCancelled(true);
     }
+
+    private boolean legendariesEnabled() { return getConfig().getBoolean("legendaries-enabled"); }
 
     static String modeName(int size) { return size == 3 ? "Trios" : size == 2 ? "Duos" : "Solo"; }
 
@@ -156,6 +160,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(new SmeltersPickaxe(this), this);
         menus.recipes().registerAll();
         getServer().getPluginManager().registerEvents(new LegendaryEffects(this), this);
+        extras = new Extras(this, p -> state == State.RUNNING && alive.contains(p.getUniqueId()));
+        getServer().getPluginManager().registerEvents(extras, this);
         getCommand("br").setExecutor(this);
         getCommand("lobby").setExecutor(this);
         getCommand("vote").setExecutor(vote);
@@ -174,6 +180,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equalsIgnoreCase("customweapon")) {
             if (!sender.hasPermission("hg.admin")) return fail(sender, "You do not have permission.");
+            if (!legendariesEnabled()) return fail(sender, "Legendaries are turned off in /hg gui.");
             if (args.length < 2 || args.length > 3 || !args[0].equalsIgnoreCase("give")) return false;
             Player target = Bukkit.getPlayerExact(args[1]);
             if (target == null) return fail(sender, "Player not found or not online.");
@@ -386,6 +393,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
             state = State.RUNNING;
             seconds = 0;
             sound(Sound.ENTITY_ENDER_DRAGON_GROWL);
+            extras.go(alivePlayers());
             if (br) {
                 title("FIGHT!", "Grace period starts in " + brOpeningSeconds() + "s", NamedTextColor.RED);
                 return;
@@ -402,8 +410,13 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (twistEvery > 0 && seconds % twistEvery == 0 && pvp()
                 && seconds > (br ? brOpeningSeconds() : 60)) twist();
         if (getConfig().getBoolean("compass") && pvp()) track();
+        extras.tick(alivePlayers());
         if (br) royaleTick();
         else hungerTick();
+    }
+
+    private List<Player> alivePlayers() {
+        return alive.stream().map(Bukkit::getPlayer).filter(Objects::nonNull).toList();
     }
 
     private void hungerTick() {
@@ -540,6 +553,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         if (winner != null) {
             String name = teamSize > 1 ? "Team " + (teams.teams.indexOf(teams.of(winner.getUniqueId())) + 1) : winner.getName();
             title(name, br ? "wins the Battle Royale!" : "wins the Hunger Games!", NamedTextColor.GOLD);
+            extras.win(winner);
         }
         sound(Sound.UI_TOAST_CHALLENGE_COMPLETE);
         timer = Bukkit.getScheduler().runTaskLater(this, this::reset, 200L);
@@ -580,6 +594,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         p.closeInventory();
         p.getInventory().clear();
         p.setGameMode(mode);
+        extras.clear(p);
         p.setHealth(p.getAttribute(Attribute.MAX_HEALTH).getValue());
         p.setFoodLevel(20);
         p.setSaturation(5);
@@ -688,6 +703,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         Player killer = e.getEntity().getKiller();
         if (killer != null && killer != e.getEntity() && getConfig().getBoolean("kill-reward"))
             killer.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE));
+        if (alive.contains(e.getEntity().getUniqueId())) extras.death(e);
         eliminate(e.getEntity());
     }
 

@@ -56,7 +56,7 @@ async function open(bot, cmd) {
 }
 async function main() {
   await until('server startup', () => /Done \([0-9.]+s\)!/.test(log), 180000);
-  assert.match(log, /Enabling HungerGames v1\.10/);
+  assert.match(log, /Enabling HungerGames v1\.11/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
   command('op AdminTest');
@@ -97,6 +97,21 @@ async function main() {
   await admin.clickWindow(19, 0, 0);
   await until('new twist disabled', () =>
     fs.readFileSync(path.join(dir, 'plugins/HungerGames/config.yml'), 'utf8').includes('regen: false'));
+  const config = () => fs.readFileSync(path.join(dir, 'plugins/HungerGames/config.yml'), 'utf8');
+  async function click(slot) {
+    const next = new Promise(resolve => admin.once('windowOpen', resolve));
+    await admin.clickWindow(slot, 0, 0);
+    window = await next;
+  }
+  await click(49);
+  await admin.clickWindow(40, 0, 0);
+  await until('legendaries off', () => config().includes('legendaries-enabled: false'));
+  await message(admin, '/customweapon give PlayerTest thor', 'turned off');
+  await admin.clickWindow(40, 0, 0);
+  await until('legendaries on', () => config().includes('legendaries-enabled: true'));
+  await click(31);
+  for (const slot of [10, 11, 12, 13, 14, 15, 16, 19, 20, 21]) await admin.clickWindow(slot, 0, 0);
+  await until('all extras enabled', () => (config().split('extras:')[1].match(/: true/g) || []).length >= 10);
   admin.closeWindow(window);
   await message(admin, '/hg build 4', 'Arena center saved');
   const votes = [admin, player].map(bot => new Promise(resolve => bot.once('windowOpen', resolve)));
@@ -107,6 +122,8 @@ async function main() {
   await player.clickWindow(33, 0, 0);
   await until('gear vote result', () => /Vote result: arena 4.*OP gear/.test(log), 30000);
   await sleep(8000);
+  await until('starter kit', () => admin.inventory.items().some(i => i.name === 'bread'));
+  await until('double hearts', () => admin.health === 40);
   command('clear AdminTest');
   command('give AdminTest diamond 6');
   command('give AdminTest iron_block 2');
@@ -142,7 +159,10 @@ async function main() {
   await fillThor();
   assert.equal(window.slots[0], null, 'Thor should not be craftable twice in the round');
   admin.closeWindow(window);
-  await message(admin, '/br stop', 'The game was stopped');
+  command('damage PlayerTest 1000 minecraft:player_attack by AdminTest');
+  await until('winner announced', () => log.includes('PlayerTest has fallen'));
+  await sleep(12000); // winner fireworks, then the arena resets
+  await until('double hearts removed', () => admin.health === 20);
   assert.doesNotMatch(log, /Could not pass event|Exception in server tick loop|Error occurred while enabling HungerGames/);
   console.log('Paper integration checks passed');
 }

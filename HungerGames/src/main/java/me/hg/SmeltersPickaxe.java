@@ -20,7 +20,7 @@ import java.util.Map;
 
 /** Iron pickaxe that smelts ore drops as you mine. */
 final class SmeltersPickaxe implements Listener {
-    private static final Map<Material, Material> SMELT = Map.of(
+    static final Map<Material, Material> SMELT = Map.of(
             Material.RAW_IRON, Material.IRON_INGOT,
             Material.RAW_GOLD, Material.GOLD_INGOT,
             Material.RAW_COPPER, Material.COPPER_INGOT,
