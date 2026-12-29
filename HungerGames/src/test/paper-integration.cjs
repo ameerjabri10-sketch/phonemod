@@ -10,6 +10,8 @@ fs.writeFileSync(path.join(dir, 'server.properties'), [
   'online-mode=false', 'enforce-secure-profile=false', 'server-ip=127.0.0.1',
   'spawn-protection=0', 'view-distance=3', 'simulation-distance=3',
   'level-type=minecraft:flat', 'generate-structures=false',
+  // Superflat slimes can otherwise kill the test players mid-run.
+  'difficulty=peaceful',
 ].join('\n'));
 fs.writeFileSync(path.join(dir, 'plugins/HungerGames/config.yml'),
   'countdown-seconds: 5\nvote-seconds: 5\ntwist-seconds: 0\nsupply-drop-seconds: 0\n');
