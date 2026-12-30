@@ -145,17 +145,17 @@ final class ArenaGuard implements Listener {
         } else if (inside(to)) {
             e.setCancelled(true);
         }
+    }
 
-        private void clearWebs(Block water) {
-            Temp source = temp.get(water);
-            if (source == null || source.placed() != Material.WATER || water.getType() != Material.WATER) return;
-            for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.DOWN}) {
-                Block web = water.getRelative(face);
-                if (!inside(web) || web.getType() != Material.COBWEB) continue;
-                map.save(web);
-                temp.remove(web);
-                web.setType(Material.AIR, true);
-            }
+    private void clearWebs(Block water) {
+        Temp source = temp.get(water);
+        if (source == null || source.placed() != Material.WATER || water.getType() != Material.WATER) return;
+        for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.DOWN}) {
+            Block web = water.getRelative(face);
+            if (!inside(web) || web.getType() != Material.COBWEB) continue;
+            map.save(web);
+            temp.remove(web);
+            web.setType(Material.AIR, true);
         }
     }
 
