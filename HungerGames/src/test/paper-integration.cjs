@@ -136,6 +136,8 @@ async function main() {
   command('tp PlayerTest AdminTest');
   await until('anonymous opponent appears', () => playerInfo.some(packet => JSON.stringify(packet).includes('Player1')
     || JSON.stringify(packet).includes('Player2')));
+  command('execute at AdminTest run tp PlayerTest ~10 ~ ~');
+  await sleep(500);
   await until('starter kit', () => admin.inventory.items().some(i => i.name === 'bread'));
   await until('double hearts', () => admin.health === 40);
   const ground = admin.entity.position.floored().offset(1, -1, 0);
