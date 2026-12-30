@@ -47,7 +47,7 @@ Battle royale uses arena 4 (/hg build 4), at least 600 blocks from the other are
 
 In `/hg gui`, choose Game Rules, Battle Royale, Twists, or Extras to find settings by category. Left/right click numeric settings to adjust them, and click switches to toggle them. The new Second Wind, Power Surge, Quick Hands, and Fireproof twists are off by default.
 
-Anonymous opponents can be enabled on the main `/hg gui` screen. Install [PacketEvents](https://github.com/retrooper/packetevents/releases) and [LibsDisguises](https://github.com/libraryaddict/LibsDisguises/releases) first and restart. During a match, opponents appear under anonymous names with shuffled participant skins; teammates see each other normally. Player-head drops are disabled in this mode. This only changes HungerGames' own displays and chat, not messages from other plugins or player-written text.
+Anonymous opponents can be enabled on the main `/hg gui` screen. Install [PacketEvents](https://github.com/retrooper/packetevents/releases) and [LibsDisguises](https://github.com/libraryaddict/LibsDisguises/releases) first and restart. During a match, opponents appear under anonymous names with shuffled participant skins; teammates see each other normally. Player-head drops are disabled in this mode. This is a cosmetic game feature, not a privacy or security guarantee: other plugins, player-written messages, and client protocol metadata can reveal identities.
 
 Extras (all off by default): death lightning, player heads, starter kit, night vision, double hearts, no hunger, auto smelt, kill streak messages, final 3 glow and winner fireworks. The main screen also has a Legendaries switch that turns legendary crafting, powers and `/customweapon` on or off.
 
