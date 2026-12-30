@@ -209,7 +209,17 @@ async function main() {
   await until('duos vote result', () => /Vote result: arena 4, Duos/.test(log.slice(beforeTeamVote)), 30000);
   command('hgdisguisetest');
   await until('per-viewer disguise checks', () => log.includes('HG disguise visibility checks passed'));
+  const mateName = log.match(/HG admin teammate (\w+)/)?.[1];
+  const mate = teamBots.find(bot => bot.username === mateName);
+  const enemy = teamBots.find(bot => bot !== admin && bot !== mate);
+  assert(mate && enemy, 'team check should identify a teammate and opponent');
+  const mateBefore = mate.messages.length, enemyBefore = enemy.messages.length;
+  admin.chat('anonymous check');
+  await until('teammate chat name', () => mate.messages.slice(mateBefore).some(s => s.includes('<AdminTest> anonymous check')));
+  await until('opponent chat name', () => enemy.messages.slice(enemyBefore).some(s => /<Player\d+> anonymous check/.test(s)));
   await message(admin, '/br stop', 'The game was stopped');
+  command('hgdisguisetest cleared');
+  await until('disguises removed', () => log.includes('HG disguises cleared'));
   assert.doesNotMatch(log, /Could not pass event|Exception in server tick loop|Error occurred while enabling HungerGames/);
   console.log('Paper integration checks passed');
 }

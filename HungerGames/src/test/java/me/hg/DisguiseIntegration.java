@@ -28,12 +28,24 @@ public final class DisguiseIntegration extends JavaPlugin {
             Method get = api.getMethod("getDisguise", Player.class, Entity.class);
             List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
             if (players.size() != 4) throw new IllegalStateException("Expected 4 players");
+            if (args.length > 0 && args[0].equals("cleared")) {
+                for (Player viewer : players)
+                    for (Player target : players)
+                        if (viewer != target && get.invoke(null, viewer, target) != null)
+                            throw new IllegalStateException("Disguise remains after stop");
+                sender.sendMessage("HG disguises cleared");
+                return true;
+            }
             for (Player viewer : players) {
                 int teammates = 0;
                 for (Player target : players) {
                     if (viewer == target) continue;
                     boolean teammate = (boolean) same.invoke(teams, viewer.getUniqueId(), target.getUniqueId());
-                    if (teammate) teammates++;
+                    if (teammate) {
+                        teammates++;
+                        if (viewer.getName().equals("AdminTest"))
+                            sender.sendMessage("HG admin teammate " + target.getName());
+                    }
                     Object disguise = get.invoke(null, viewer, target);
                     if (teammate == (disguise != null))
                         throw new IllegalStateException("Wrong disguise visibility for " + viewer.getName() + " -> " + target.getName());

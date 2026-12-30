@@ -768,7 +768,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         String alias = anonymous.name(player);
         if (!alias.equals(player.getName()))
             e.renderer((source, sourceDisplayName, message, viewer) ->
-                    Component.text("<" + alias + "> ").append(message));
+                    Component.text("<" + (viewer instanceof Player observer ? anonymous.nameFor(source, observer) : source.getName())
+                            + "> ").append(message));
     }
 
     @EventHandler

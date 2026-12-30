@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Per-viewer player disguises, provided by the optional LibsDisguises plugin. */
@@ -21,6 +22,7 @@ final class Anonymous {
     private final Teams teams;
     private final Map<UUID, Object> disguises = new ConcurrentHashMap<>();
     private final Map<UUID, String> aliases = new ConcurrentHashMap<>();
+    private final Map<UUID, Set<UUID>> teammates = new ConcurrentHashMap<>();
     private Method remove;
     private Method inUse;
 
@@ -33,6 +35,12 @@ final class Anonymous {
 
     String name(Player player) {
         return aliases.getOrDefault(player.getUniqueId(), player.getName());
+    }
+
+    String nameFor(Player player, Player viewer) {
+        if (player.equals(viewer) || teammates.getOrDefault(player.getUniqueId(), Set.of()).contains(viewer.getUniqueId()))
+            return player.getName();
+        return name(player);
     }
 
     boolean start(List<Player> players) {
@@ -82,6 +90,8 @@ final class Anonymous {
                 disguises.put(target.getUniqueId(), disguise);
                 if (!(boolean) inUse.invoke(disguise))
                     throw new IllegalStateException("Disguise was rejected for " + target.getName());
+                Set<UUID> members = teams.of(target.getUniqueId());
+                teammates.put(target.getUniqueId(), members == null ? Set.of() : Set.copyOf(members));
                 aliases.put(target.getUniqueId(), alias);
             }
             return true;
@@ -105,5 +115,6 @@ final class Anonymous {
         }
         disguises.clear();
         aliases.clear();
+        teammates.clear();
     }
 }
