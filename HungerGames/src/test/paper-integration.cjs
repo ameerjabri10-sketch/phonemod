@@ -142,9 +142,6 @@ async function main() {
   await admin.equip(admin.inventory.items().find(i => i.name === 'water_bucket'), 'hand');
   await admin.lookAt(ground.offset(0.5, 1, 0.5));
   admin.activateItem();
-  await sleep(1000);
-  console.log('Water check', { ground: ground.toString(), water: admin.blockAt(water)?.name,
-    web: admin.blockAt(web)?.name, held: admin.heldItem?.name });
   await until('water clears protected web', () => admin.blockAt(web)?.name !== 'cobweb');
   command('clear AdminTest');
   command('give AdminTest diamond 6');
@@ -185,6 +182,8 @@ async function main() {
   await until('winner announced', () => log.includes('PlayerTest has fallen'));
   await sleep(12000); // winner fireworks, then the arena resets
   await until('double hearts removed', () => admin.health === 20);
+  command(`execute if block ${web.x} ${web.y} ${web.z} minecraft:cobweb run say Arena web restored`);
+  await until('arena web restored', () => log.includes('Arena web restored'));
   await message(player, '/leaderboard', 'AdminTest: 1 win');
   await message(player, '/leaderboard kills', 'AdminTest: 1 kill');
   command('data get entity @e[type=minecraft:text_display,tag=winsboard,limit=1] text');

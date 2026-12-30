@@ -16,8 +16,9 @@ final class Gear {
                 .replaceFirst("^IRON_(SWORD|AXE)", "WOODEN_$1")
                 .replaceFirst("^DIAMOND_", "CHAINMAIL_")
                 .replaceFirst("^IRON_", "LEATHER_");
-        if (gear == 2) return item.replaceFirst("^IRON_", "DIAMOND_")
-                .replaceFirst("^(WOODEN|STONE|LEATHER|CHAINMAIL)_", "IRON_");
+        if (gear == 2) return item.replaceFirst("^(IRON|LEATHER|CHAINMAIL)_(HELMET|CHESTPLATE|LEGGINGS|BOOTS)$", "DIAMOND_$2")
+                .replaceFirst("^IRON_(SWORD|AXE)$", "DIAMOND_$1")
+                .replaceFirst("^(WOODEN|STONE)_(SWORD|AXE)$", "IRON_$2");
         return item;
     }
 }

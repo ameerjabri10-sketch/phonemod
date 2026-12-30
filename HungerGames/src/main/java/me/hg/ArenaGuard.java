@@ -90,12 +90,6 @@ final class ArenaGuard implements Listener {
         if (temp.remove(e.getBlock()) == null) e.setCancelled(true); // only placed blocks can be broken
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void debugBucket(PlayerBucketEmptyEvent e) {
-        plugin.getLogger().info("Bucket debug cancelled=" + e.isCancelled() + " block=" + e.getBlock()
-                + " clicked=" + e.getBlockClicked());
-    }
-
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void on(BlockPlaceEvent e) {
         if (creativeOp(e.getPlayer())) return;
@@ -110,8 +104,6 @@ final class ArenaGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void on(PlayerBucketEmptyEvent e) {
-        plugin.getLogger().info("Bucket test block=" + e.getBlock() + " clicked=" + e.getBlockClicked()
-                + " inside=" + inside(e.getBlock()) + " replaceable=" + e.getBlock().isReplaceable());
         Block b = e.getBlock();
         if (!inside(b) || creativeOp(e.getPlayer())) return;
         // water only, and not into arena blocks such as chests or slabs
