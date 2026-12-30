@@ -219,8 +219,8 @@ async function main() {
   mate._client.on('player_chat', packet => { if (packet.plainMessage === 'anonymous check') mateChat = packet; });
   enemy._client.on('player_chat', packet => { if (packet.plainMessage === 'anonymous check') enemyChat = packet; });
   admin.chat('anonymous check');
-  await until('teammate chat name', () => JSON.stringify(mateChat?.unsignedChatContent).includes('<AdminTest>'));
-  await until('opponent chat name', () => /<Player\d+>/.test(JSON.stringify(enemyChat?.unsignedChatContent)));
+  await until('teammate chat name', () => (JSON.stringify(mateChat?.unsignedChatContent) || '').includes('<AdminTest>'));
+  await until('opponent chat name', () => /<Player\d+>/.test(JSON.stringify(enemyChat?.unsignedChatContent) || ''));
   await message(admin, '/br stop', 'The game was stopped');
   command('hgdisguisetest cleared');
   await until('disguises removed', () => log.includes('HG disguises cleared'));
