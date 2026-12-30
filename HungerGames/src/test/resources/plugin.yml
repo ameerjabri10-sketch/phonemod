@@ -1,0 +1,8 @@
+name: HGDisguiseTest
+version: '1'
+main: me.hg.DisguiseIntegration
+api-version: '1.21.11'
+depend: [HungerGames, LibsDisguises]
+commands:
+  hgdisguisetest:
+    description: Verify disguise visibility

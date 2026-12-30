@@ -60,9 +60,8 @@ async function main() {
   assert.match(log, /Enabling LibsDisguises/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
-  player._client.on('player_info', packet => {
-    if (JSON.stringify(packet).includes('Player')) console.log('PLAYERINFO', JSON.stringify(packet));
-  });
+  const playerInfo = [];
+  player._client.on('player_info', packet => playerInfo.push(packet));
   command('op AdminTest');
   await until('operator grant', () => log.includes('Made AdminTest a server operator'));
   await message(player, '/customweapon give PlayerTest', 'Unknown or incomplete command');
@@ -133,6 +132,8 @@ async function main() {
   await admin.clickWindow(38, 0, 0);
   await player.clickWindow(38, 0, 0);
   await until('gear and length vote result', () => /Vote result: arena 4.*OP gear, Short game/.test(log), 30000);
+  await until('anonymous opponent appears', () => playerInfo.some(packet => JSON.stringify(packet).includes('Player1')
+    || JSON.stringify(packet).includes('Player2')));
   await sleep(8000);
   await until('starter kit', () => admin.inventory.items().some(i => i.name === 'bread'));
   await until('double hearts', () => admin.health === 40);
@@ -196,6 +197,18 @@ async function main() {
   await until('floating board updated', () => /has the following entity data:.*AdminTest/.test(log));
   command('data get entity @e[type=minecraft:text_display,tag=!winsboard,limit=1] text');
   await until('kill board updated', () => /entity data:.*TOP KILLS.*AdminTest.*1 kill/.test(log));
+  const third = await join('ThirdTest');
+  const fourth = await join('FourthTest');
+  const teamBots = [admin, player, third, fourth];
+  const teamVotes = teamBots.map(bot => new Promise(resolve => bot.once('windowOpen', resolve)));
+  admin.chat('/br start');
+  await Promise.all(teamVotes);
+  for (const bot of teamBots) await bot.clickWindow(13, 0, 0);
+  const beforeTeamVote = log.length;
+  await until('duos vote result', () => /Vote result: arena 4, Duos/.test(log.slice(beforeTeamVote)), 30000);
+  command('hgdisguisetest');
+  await until('per-viewer disguise checks', () => log.includes('HG disguise visibility checks passed'));
+  await message(admin, '/br stop', 'The game was stopped');
   assert.doesNotMatch(log, /Could not pass event|Exception in server tick loop|Error occurred while enabling HungerGames/);
   console.log('Paper integration checks passed');
 }

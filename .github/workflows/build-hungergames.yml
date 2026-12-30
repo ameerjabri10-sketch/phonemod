@@ -45,6 +45,7 @@ jobs:
               f.write(jar)
           PY
           cp HungerGames/target/HungerGames-*.jar "$RUNNER_TEMP/hg-server/plugins/"
+          jar cf "$RUNNER_TEMP/hg-server/plugins/HGDisguiseTest.jar" -C HungerGames/target/test-classes me/hg/DisguiseIntegration.class -C HungerGames/src/test/resources plugin.yml
           GH_TOKEN="${{ github.token }}" gh release download v26.12.15 --repo libraryaddict/LibsDisguises --pattern '*Github.jar' --dir "$RUNNER_TEMP/hg-server/plugins"
           GH_TOKEN="${{ github.token }}" gh release download v2.15.1 --repo retrooper/packetevents --pattern 'packetevents-spigot-2.15.1.jar' --dir "$RUNNER_TEMP/hg-server/plugins"
           npm install --prefix "$RUNNER_TEMP/hg-client" --no-save --ignore-scripts --no-audit --no-fund mineflayer@4.39.1
