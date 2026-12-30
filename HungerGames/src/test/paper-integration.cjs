@@ -60,6 +60,9 @@ async function main() {
   assert.match(log, /Enabling LibsDisguises/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
+  player._client.on('player_info', packet => {
+    if (JSON.stringify(packet).includes('Player')) console.log('PLAYERINFO', JSON.stringify(packet));
+  });
   command('op AdminTest');
   await until('operator grant', () => log.includes('Made AdminTest a server operator'));
   await message(player, '/customweapon give PlayerTest', 'Unknown or incomplete command');
