@@ -142,6 +142,9 @@ async function main() {
   await admin.equip(admin.inventory.items().find(i => i.name === 'water_bucket'), 'hand');
   await admin.lookAt(ground.offset(0.5, 1, 0.5));
   await admin.activateBlock(admin.blockAt(ground));
+  await sleep(1000);
+  console.log('Water check', { ground: ground.toString(), water: admin.blockAt(water)?.name,
+    web: admin.blockAt(web)?.name, held: admin.heldItem?.name });
   await until('water clears protected web', () => admin.blockAt(web)?.name !== 'cobweb');
   command('clear AdminTest');
   command('give AdminTest diamond 6');
