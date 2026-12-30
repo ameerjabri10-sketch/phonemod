@@ -104,6 +104,8 @@ final class ArenaGuard implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void on(PlayerBucketEmptyEvent e) {
+        plugin.getLogger().info("Bucket test block=" + e.getBlock() + " clicked=" + e.getBlockClicked()
+                + " inside=" + inside(e.getBlock()) + " replaceable=" + e.getBlock().isReplaceable());
         Block b = e.getBlock();
         if (!inside(b) || creativeOp(e.getPlayer())) return;
         // water only, and not into arena blocks such as chests or slabs
