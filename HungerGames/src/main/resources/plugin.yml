@@ -1,5 +1,5 @@
 name: HungerGames
-version: '1.12'
+version: '1.13'
 main: me.hg.HungerGames
 api-version: '1.21.11'
 commands:
@@ -23,8 +23,8 @@ commands:
     usage: /customweapon give <player> [vampire|thor|ender_bow|hermes|all]
     permission: hg.admin
   leaderboard:
-    description: Place the top wins board (ops), or see it in chat
-    usage: /leaderboard [remove]
+    description: Place wins or kills boards (ops), or see them in chat
+    usage: /leaderboard [wins|kills] or /leaderboard remove [wins|kills]
 permissions:
   hg.admin:
     default: op

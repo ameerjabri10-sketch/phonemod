@@ -23,24 +23,38 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.UUID;
 
 /** Counts wins (saved in leaderboard.yml) and shows the top 10 on a floating board. */
 final class Leaderboard implements CommandExecutor {
-    private record Entry(String name, int wins) {}
+    private enum Type {
+        WINS("wins", "location", "win"), KILLS("kills", "kills-location", "kill");
+
+        final String key, location, singular;
+        Type(String key, String location, String singular) {
+            this.key = key;
+            this.location = location;
+            this.singular = singular;
+        }
+    }
+
+    private record Entry(String name, int count) {}
 
     private final Plugin plugin;
     private final File file;
     private final YamlConfiguration data;
-    private TextDisplay board;
+    private final EnumMap<Type, TextDisplay> boards = new EnumMap<>(Type.class);
 
     Leaderboard(Plugin plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "leaderboard.yml");
         this.data = YamlConfiguration.loadConfiguration(file);
         // the board entity is never saved with the world, so bring it back whenever its chunk loads
-        Bukkit.getScheduler().runTaskTimer(plugin, this::show, 20L, 40L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Type type : Type.values()) show(type);
+        }, 20L, 40L);
     }
 
     void addWins(Collection<UUID> winners) {
@@ -50,34 +64,53 @@ final class Leaderboard implements CommandExecutor {
             data.set(path + ".wins", data.getInt(path + ".wins") + 1);
         }
         save();
-        if (board != null && board.isValid()) board.text(text());
+        update(Type.WINS);
+    }
+
+    void addKill(Player killer) {
+        String path = "kills." + killer.getUniqueId();
+        data.set(path + ".name", killer.getName());
+        data.set(path + ".kills", data.getInt(path + ".kills") + 1);
+        save();
+        update(Type.KILLS);
+    }
+
+    private void update(Type type) {
+        TextDisplay board = boards.get(type);
+        if (board != null && board.isValid()) board.text(text(type));
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0) {
+        boolean removing = args.length > 0 && args[0].equalsIgnoreCase("remove");
+        String kind = removing ? (args.length == 2 ? args[1] : "wins")
+                : (args.length == 1 ? args[0] : "wins");
+        if (args.length > (removing ? 2 : 1)
+                || !(kind.equalsIgnoreCase("wins") || kind.equalsIgnoreCase("kills"))) return false;
+        Type type = kind.equalsIgnoreCase("kills") ? Type.KILLS : Type.WINS;
+        if (!removing) {
             if (sender instanceof Player p && p.hasPermission("hg.admin")) {
                 Location at = p.getLocation().add(0, 0.5, 0);
                 at.setYaw(0);
                 at.setPitch(0);
-                remove();
-                data.set("location", at);
+                remove(type);
+                data.set(type.location, at);
                 save();
-                show();
-                p.sendMessage(Component.text("Leaderboard placed. /leaderboard remove takes it away.",
+                show(type);
+                p.sendMessage(Component.text("Leaderboard placed. /leaderboard remove " + type.key + " takes it away.",
                         NamedTextColor.GREEN));
             } else {
-                sender.sendMessage(text());
+                sender.sendMessage(text(type));
             }
             return true;
         }
-        if (args.length == 1 && args[0].equalsIgnoreCase("remove")) {
+        if (removing) {
             if (!sender.hasPermission("hg.admin")) {
                 sender.sendMessage(Component.text("You do not have permission.", NamedTextColor.RED));
                 return true;
             }
-            remove();
-            data.set("location", null);
+            remove(type);
+            data.set(type.location, null);
             save();
             sender.sendMessage(Component.text("Leaderboard removed.", NamedTextColor.GREEN));
             return true;
@@ -86,36 +119,41 @@ final class Leaderboard implements CommandExecutor {
     }
 
     void remove() {
-        if (board != null) board.remove();
-        board = null;
+        for (Type type : Type.values()) remove(type);
     }
 
-    private void show() {
-        Location at = data.getLocation("location");
+    private void remove(Type type) {
+        TextDisplay board = boards.remove(type);
+        if (board != null) board.remove();
+    }
+
+    private void show(Type type) {
+        Location at = data.getLocation(type.location);
+        TextDisplay board = boards.get(type);
         if (at == null || (board != null && board.isValid())
                 || !at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return;
-        board = at.getWorld().spawn(at, TextDisplay.class, d -> {
+        boards.put(type, at.getWorld().spawn(at, TextDisplay.class, d -> {
             d.setPersistent(false);
             d.setBillboard(Display.Billboard.VERTICAL);
             d.setShadowed(true);
             d.setLineWidth(1000);
             d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-            d.text(text());
-        });
+            d.text(text(type));
+        }));
     }
 
-    private Component text() {
+    private Component text(Type type) {
         List<Entry> top = new ArrayList<>();
-        ConfigurationSection wins = data.getConfigurationSection("wins");
-        if (wins != null)
-            for (String id : wins.getKeys(false))
-                top.add(new Entry(wins.getString(id + ".name", "Unknown"), wins.getInt(id + ".wins")));
-        top.sort(Comparator.comparingInt(Entry::wins).reversed().thenComparing(Entry::name));
+        ConfigurationSection stats = data.getConfigurationSection(type.key);
+        if (stats != null)
+            for (String id : stats.getKeys(false))
+                top.add(new Entry(stats.getString(id + ".name", "Unknown"), stats.getInt(id + "." + type.key)));
+        top.sort(Comparator.comparingInt(Entry::count).reversed().thenComparing(Entry::name));
 
         Component line = Component.text("                              ", NamedTextColor.DARK_RED,
                 TextDecoration.STRIKETHROUGH);
         TextComponent.Builder out = Component.text();
-        out.append(Component.text("TOP WINS", NamedTextColor.DARK_RED, TextDecoration.BOLD))
+        out.append(Component.text("TOP " + type.key.toUpperCase(java.util.Locale.ROOT), NamedTextColor.DARK_RED, TextDecoration.BOLD))
                 .appendNewline().append(line);
         for (int i = 0; i < 10; i++) {
             TextColor color = i == 0 ? NamedTextColor.YELLOW : i == 1 ? NamedTextColor.WHITE
@@ -125,8 +163,8 @@ final class Leaderboard implements CommandExecutor {
                     .append(Component.text("#" + (i + 1), color, TextDecoration.BOLD))
                     .append(Component.text(" | ", NamedTextColor.GRAY))
                     .append(Component.text((e == null ? "---" : e.name()) + ": ", NamedTextColor.WHITE))
-                    .append(Component.text(e == null ? "0 wins" : e.wins() + (e.wins() == 1 ? " win" : " wins"),
-                            color, TextDecoration.BOLD));
+                    .append(Component.text((e == null ? 0 : e.count()) + " " + type.singular
+                            + (e != null && e.count() == 1 ? "" : "s"), color, TextDecoration.BOLD));
         }
         out.appendNewline().append(line);
         return out.build();

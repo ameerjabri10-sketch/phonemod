@@ -5,7 +5,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 ## Build and install
 
 Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.12.jar` to the server's `plugins` directory.
+`target/HungerGames-1.13.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -25,7 +25,9 @@ Maven needs access to the PaperMC repository to resolve the Paper API dependency
 ## Arenas
 Add 1, 2 or 3 to build, setspawn, start, structures and destroy (default 1). Keep arenas 350+ blocks apart.
 
-15 structure designs; the number built is border-start x 6 / 500 (500 wide = 6).
+18 structure designs; up to 9 are built per 500 blocks of border width. Structures now contain more chests.
+Destroy and rebuild previously generated structures to see the new designs and chests.
+Chest loot includes enchanting table ingredients, lapis, golden apples and experience bottles.
 
 /hg start opens a vote (map, shields, team size, gear). Gear is Basic, Normal (the default) or OP and changes the weapons and armor in chests and supply drops. /hg start 1-3 fixes the map. /vote reopens the menu.
 
@@ -37,7 +39,7 @@ During a battle royale, each legendary can only be crafted once. The server anno
 /lobby takes dead or waiting players to the lobby.
 
 ## Leaderboard
-Ops type /leaderboard to place a floating top 10 wins board where they stand (/leaderboard remove takes it away). Other players see the list in chat. Wins are saved in `leaderboard.yml`; a team win counts for every teammate.
+Ops type /leaderboard to place a floating top 10 wins board, and /leaderboard kills for a separate kills board. Use /leaderboard remove or /leaderboard remove kills to remove a board. Other players see the lists in chat. Stats are saved in `leaderboard.yml`; a team win counts for every teammate, and kills count only against opposing participants during a match. Kills begin counting with version 1.13.
 
 Textures: install HungerGames-textures.zip (the resourcepack folder) on each client or via server.properties.
 

@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 
-/** Loot structures picked from 15 designs, placed at random spots. The old terrain is saved to a file so /hg destroy can put it back. */
+/** Loot structures placed at random spots. The old terrain is saved so /hg destroy can put it back. */
 final class Structures {
     private final World w;
     private final Random random = new Random();
@@ -28,19 +28,21 @@ final class Structures {
         Structures s = new Structures(c.getWorld());
         String[] names = {"Castle", "Wizard Tower", "Village", "Temple", "Pirate Ship", "Giant Tree",
                 "Lighthouse", "Barn", "Blacksmith", "Ruins",
-                "Windmill", "Igloo", "Mushroom House", "Colosseum", "Greenhouse"};
-        int[] radius = {20, 10, 18, 18, 17, 13, 9, 12, 11, 15, 12, 10, 12, 17, 11};
+                "Windmill", "Igloo", "Mushroom House", "Colosseum", "Greenhouse",
+                "Watchtower", "Desert Oasis", "Mining Camp"};
+        int[] radius = {20, 10, 18, 18, 17, 13, 9, 12, 11, 15, 12, 10, 12, 17, 11, 12, 14, 14};
         Runnable[] makers = {s::castle, s::wizardTower, s::village, s::temple, s::ship, s::tree,
                 s::lighthouse, s::barn, s::blacksmith, s::ruins,
-                s::windmill, s::igloo, s::mushroom, s::colosseum, s::greenhouse};
+                s::windmill, s::igloo, s::mushroom, s::colosseum, s::greenhouse,
+                s::watchtower, s::oasis, s::miningCamp};
         List<int[]> used = new ArrayList<>(); // x, z, radius
         used.add(new int[]{c.getBlockX(), c.getBlockZ(), 58});
         if (lobby != null && lobby.getWorld().equals(c.getWorld()))
             used.add(new int[]{lobby.getBlockX(), lobby.getBlockZ(), 22});
         double max = Math.max(75, borderSize / 2 - 20);
         StringBuilder report = new StringBuilder();
-        // 7 structures for a 500 wide border, 14 for 1000, and so on
-        int count = (int) Math.max(1, Math.min(names.length, Math.round(borderSize * 7 / 500)));
+        // 9 structures for a 500 wide border, up to 18.
+        int count = (int) Math.max(1, Math.min(names.length, Math.round(borderSize * 9 / 500)));
         List<Integer> order = new ArrayList<>();
         for (int n = 0; n < names.length; n++) order.add(n);
         Collections.shuffle(order, s.random);
@@ -58,9 +60,7 @@ final class Structures {
                 s.site(x, z, r);
                 s.containers.clear();
                 makers[i].run();
-                // keep exactly 5 chests/barrels per structure, chosen at random
-                Collections.shuffle(s.containers, s.random);
-                s.containers.stream().skip(5).forEach(block -> block.setType(Material.AIR, false));
+                s.extraChests(r);
                 s.orePile(r);
                 report.append(names[i]).append(" at X ").append(x).append(", Z ").append(z).append('\n');
                 break;
@@ -179,6 +179,69 @@ final class Structures {
     }
 
     // ---- the structures ----
+
+    private void extraChests(int radius) {
+        List<int[]> spots = new ArrayList<>();
+        for (int x = -radius + 1; x < radius; x++)
+            for (int z = -radius + 1; z < radius; z++)
+                if (Math.hypot(x, z) <= radius - 1) spots.add(new int[]{x, z});
+        Collections.shuffle(spots, random);
+        int added = 0;
+        for (int[] spot : spots) {
+            int x = spot[0], z = spot[1];
+            Block target = w.getBlockAt(ox + x, oy + 1, oz + z);
+            if (!target.getType().isAir() || !target.getRelative(0, 1, 0).getType().isAir()
+                    || !target.getRelative(0, -1, 0).getType().isSolid()) continue;
+            boolean adjacent = containers.stream().anyMatch(b -> b.getY() == target.getY()
+                    && Math.abs(b.getX() - target.getX()) + Math.abs(b.getZ() - target.getZ()) <= 1);
+            if (adjacent) continue;
+            chest(x, 1, z);
+            if (++added == 2) break;
+        }
+    }
+
+    private void watchtower() {
+        disc(0, 0, 0, 9, -1, Material.GRAVEL, Material.COARSE_DIRT);
+        for (int x : new int[]{-4, 4})
+            for (int z : new int[]{-4, 4}) box(x, 1, z, x, 15, z, Material.SPRUCE_LOG);
+        for (int y : new int[]{7, 14}) {
+            box(-5, y, -5, 5, y, 5, Material.SPRUCE_PLANKS);
+            chest(3, y + 1, 3);
+            barrel(-3, y + 1, -3);
+        }
+        stairs(0, 0, 14, Material.OAK_PLANKS, Material.STRIPPED_OAK_LOG);
+        cone(0, 17, 0, 7, Material.DARK_OAK_PLANKS);
+        chest(3, 1, 3);
+        barrel(-3, 1, -3);
+        lamp(0, 15, 3);
+    }
+
+    private void oasis() {
+        disc(0, 0, 0, 12, -1, Material.SAND, Material.SANDSTONE);
+        disc(0, 0, 0, 4, -1, Material.WATER);
+        for (int[] p : new int[][]{{-6, -5}, {6, 5}, {-7, 5}}) {
+            box(p[0], 1, p[1], p[0], 6, p[1], Material.JUNGLE_LOG);
+            disc(p[0], 7, p[1], 3, -1, Material.JUNGLE_LEAVES);
+        }
+        for (int[] p : new int[][]{{-6, 0}, {6, 0}, {0, 6}, {0, -6}}) {
+            chest(p[0], 1, p[1]);
+            barrel(p[0] + 2, 1, p[1] + 2);
+        }
+    }
+
+    private void miningCamp() {
+        disc(0, 0, 0, 12, -1, Material.COARSE_DIRT, Material.GRAVEL);
+        for (int x : new int[]{-7, 7})
+            for (int z : new int[]{-4, 4}) box(x, 1, z, x, 5, z, Material.SPRUCE_LOG);
+        box(-8, 6, -5, 8, 6, 5, Material.SPRUCE_PLANKS);
+        for (int x : new int[]{-5, 0, 5}) {
+            chest(x, 1, -3);
+            barrel(x, 1, 3);
+        }
+        set(-3, 1, 0, Material.FURNACE);
+        set(3, 1, 0, Material.CRAFTING_TABLE);
+        lamp(0, 1, 0);
+    }
 
     private void windmill() {
         disc(0, 0, 0, 8, -1, Material.COARSE_DIRT, Material.GRAVEL);

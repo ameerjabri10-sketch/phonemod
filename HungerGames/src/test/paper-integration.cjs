@@ -56,7 +56,7 @@ async function open(bot, cmd) {
 }
 async function main() {
   await until('server startup', () => /Done \([0-9.]+s\)!/.test(log), 180000);
-  assert.match(log, /Enabling HungerGames v1\.12/);
+  assert.match(log, /Enabling HungerGames v1\.13/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
   command('op AdminTest');
@@ -115,6 +115,9 @@ async function main() {
   admin.closeWindow(window);
   await message(admin, '/hg build 4', 'Arena center saved');
   await message(admin, '/leaderboard', 'Leaderboard placed');
+  command('tag @e[type=minecraft:text_display] add winsboard');
+  await until('wins board tagged', () => log.includes('Added tag'));
+  await message(admin, '/leaderboard kills', 'Leaderboard placed');
   const votes = [admin, player].map(bot => new Promise(resolve => bot.once('windowOpen', resolve)));
   admin.chat('/br start');
   const ballots = await Promise.all(votes);
@@ -165,8 +168,11 @@ async function main() {
   await sleep(12000); // winner fireworks, then the arena resets
   await until('double hearts removed', () => admin.health === 20);
   await message(player, '/leaderboard', 'AdminTest: 1 win');
-  command('data get entity @e[type=minecraft:text_display,limit=1] text');
+  await message(player, '/leaderboard kills', 'AdminTest: 1 kill');
+  command('data get entity @e[type=minecraft:text_display,tag=winsboard,limit=1] text');
   await until('floating board updated', () => /has the following entity data:.*AdminTest/.test(log));
+  command('data get entity @e[type=minecraft:text_display,tag=!winsboard,limit=1] text');
+  await until('kill board updated', () => /entity data:.*TOP KILLS.*AdminTest.*1 kill/.test(log));
   assert.doesNotMatch(log, /Could not pass event|Exception in server tick loop|Error occurred while enabling HungerGames/);
   console.log('Paper integration checks passed');
 }

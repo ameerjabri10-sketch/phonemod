@@ -706,6 +706,10 @@ public final class HungerGames extends JavaPlugin implements Listener {
     public void onDeath(PlayerDeathEvent e) {
         if (state != State.RUNNING) return;
         Player killer = e.getEntity().getKiller();
+        if (alive.contains(e.getEntity().getUniqueId()) && killer != null && killer != e.getEntity()
+                && alive.contains(killer.getUniqueId())
+                && !teams.same(killer.getUniqueId(), e.getEntity().getUniqueId()))
+            leaderboard.addKill(killer);
         if (killer != null && killer != e.getEntity() && getConfig().getBoolean("kill-reward"))
             killer.getInventory().addItem(new ItemStack(Material.GOLDEN_APPLE));
         if (alive.contains(e.getEntity().getUniqueId())) extras.death(e);
@@ -819,7 +823,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         block.setType(Material.CHEST);
         org.bukkit.block.Chest chest = (org.bukkit.block.Chest) block.getState(false);
         String[] loot = {"DIAMOND_SWORD:1", "DIAMOND_CHESTPLATE:1", "DIAMOND_HELMET:1", "BOW:1", "ARROW:16",
-                "GOLDEN_APPLE:2", "ENDER_PEARL:2", "COOKED_BEEF:8"};
+                "GOLDEN_APPLE:3", "GOLDEN_APPLE:2", "EXPERIENCE_BOTTLE:16", "LAPIS_LAZULI:16",
+                "ENDER_PEARL:2", "COOKED_BEEF:8"};
         for (int i = 0; i < 5; i++) {
             String[] entry = loot[random.nextInt(loot.length)].split(":");
             chest.getBlockInventory().addItem(
@@ -838,10 +843,13 @@ public final class HungerGames extends JavaPlugin implements Listener {
             "LEATHER_CHESTPLATE:1", "LEATHER_BOOTS:1", "STRING:2", "FEATHER:2", "SNOWBALL:4"};
     private static final String[] UNCOMMON = {"BOW:1", "CROSSBOW:1", "SHIELD:1", "IRON_SWORD:1", "IRON_AXE:1",
             "CHAINMAIL_CHESTPLATE:1", "IRON_HELMET:1", "IRON_BOOTS:1", "RAW_IRON:2", "COOKED_BEEF:3",
-            "WATER_BUCKET:1", "FISHING_ROD:1", "COBWEB:2", "CRAFTING_TABLE:1"};
+            "WATER_BUCKET:1", "FISHING_ROD:1", "COBWEB:2", "CRAFTING_TABLE:1",
+            "LAPIS_LAZULI:8", "LAPIS_LAZULI:12", "BOOK:1", "EXPERIENCE_BOTTLE:8",
+            "EXPERIENCE_BOTTLE:12", "GOLDEN_APPLE:1", "GOLDEN_APPLE:2"};
     private static final String[] RARE = {"DIAMOND:2", "IRON_CHESTPLATE:1", "IRON_LEGGINGS:1", "DIAMOND_SWORD:1",
             "DIAMOND_HELMET:1", "GOLDEN_APPLE:1", "ENDER_PEARL:1", "REDSTONE_BLOCK:1", "IRON_BLOCK:1",
-            "FLINT_AND_STEEL:1", "OBSIDIAN:5"};
+            "FLINT_AND_STEEL:1", "OBSIDIAN:5", "DIAMOND:2", "BOOK:2", "LAPIS_LAZULI:16",
+            "EXPERIENCE_BOTTLE:16", "GOLDEN_APPLE:2", "GOLDEN_APPLE:3"};
 
     /** Mostly basic supplies, some good gear and the odd rare find. The cornucopia is a bit richer. */
     private void fill(Inventory inv, boolean good) {
@@ -852,8 +860,9 @@ public final class HungerGames extends JavaPlugin implements Listener {
             String[] table = roll < (good ? 50 : 55) ? COMMON : roll < (good ? 86 : 88) ? UNCOMMON : RARE;
             String[] entry = table[random.nextInt(table.length)].split(":");
             if (!shields && entry[0].equals("SHIELD")) continue;
-            inv.setItem(random.nextInt(inv.getSize()),
-                    new ItemStack(Material.valueOf(Gear.tier(entry[0], gear)), Integer.parseInt(entry[1])));
+            int slot;
+            do { slot = random.nextInt(inv.getSize()); } while (inv.getItem(slot) != null);
+            inv.setItem(slot, new ItemStack(Material.valueOf(Gear.tier(entry[0], gear)), Integer.parseInt(entry[1])));
         }
     }
 
