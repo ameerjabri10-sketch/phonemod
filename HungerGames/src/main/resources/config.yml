@@ -20,6 +20,7 @@ twists:
   haste: false
   fire-resistance: false
 legendaries-enabled: true
+anonymous-mode: false
 extras:
   death-lightning: false
   player-heads: false

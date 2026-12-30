@@ -30,16 +30,22 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Function;
+import java.util.function.BooleanSupplier;
 
 final class Extras implements Listener {
     private final Plugin plugin;
     private final Predicate<Player> playing;
+    private final Function<Player, String> displayName;
+    private final BooleanSupplier anonymous;
     private final NamespacedKey health;
     private final Map<UUID, Integer> kills = new HashMap<>();
 
-    Extras(Plugin plugin, Predicate<Player> playing) {
+    Extras(Plugin plugin, Predicate<Player> playing, Function<Player, String> displayName, BooleanSupplier anonymous) {
         this.plugin = plugin;
         this.playing = playing;
+        this.displayName = displayName;
+        this.anonymous = anonymous;
         this.health = new NamespacedKey(plugin, "double_health");
     }
 
@@ -76,7 +82,7 @@ final class Extras implements Listener {
     void death(PlayerDeathEvent e) {
         Player victim = e.getEntity();
         if (on(Extra.DEATH_LIGHTNING)) victim.getWorld().strikeLightningEffect(victim.getLocation());
-        if (on(Extra.PLAYER_HEADS)) {
+        if (on(Extra.PLAYER_HEADS) && !anonymous.getAsBoolean()) {
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             SkullMeta meta = (SkullMeta) head.getItemMeta();
             meta.setOwningPlayer(victim);
@@ -88,7 +94,7 @@ final class Extras implements Listener {
         if (killer == null || killer == victim) return;
         int streak = kills.merge(killer.getUniqueId(), 1, Integer::sum);
         if (on(Extra.KILL_STREAKS) && streak >= 2)
-            Bukkit.broadcast(Component.text(killer.getName() + " is on a " + streak + " kill streak!", NamedTextColor.RED));
+            Bukkit.broadcast(Component.text(displayName.apply(killer) + " is on a " + streak + " kill streak!", NamedTextColor.RED));
     }
 
     void win(Player winner) {

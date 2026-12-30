@@ -1,7 +1,8 @@
 name: HungerGames
-version: '1.14'
+version: '1.15'
 main: me.hg.HungerGames
 api-version: '1.21.11'
+softdepend: [LibsDisguises]
 commands:
   hg:
     description: Hunger Games controls

@@ -5,7 +5,7 @@ A Hunger Games minigame plugin for Paper 1.21+, built with Java 21 and Maven.
 ## Build and install
 
 Run `mvn package` from this project directory, then copy
-`target/HungerGames-1.14.jar` to the server's `plugins` directory.
+`target/HungerGames-1.15.jar` to the server's `plugins` directory.
 
 ## Commands
 
@@ -46,6 +46,8 @@ Textures: install HungerGames-textures.zip (the resourcepack folder) on each cli
 Battle royale uses arena 4 (/hg build 4), at least 600 blocks from the other arenas. /br structures builds around arena 4.
 
 In `/hg gui`, choose Game Rules, Battle Royale, Twists, or Extras to find settings by category. Left/right click numeric settings to adjust them, and click switches to toggle them. The new Second Wind, Power Surge, Quick Hands, and Fireproof twists are off by default.
+
+Anonymous opponents can be enabled on the main `/hg gui` screen. Install [PacketEvents](https://github.com/retrooper/packetevents/releases) and [LibsDisguises](https://github.com/libraryaddict/LibsDisguises/releases) first and restart. During a match, opponents appear under anonymous names with shuffled participant skins; teammates see each other normally. Player-head drops are disabled in this mode. This only changes HungerGames' own displays and chat, not messages from other plugins or player-written text.
 
 Extras (all off by default): death lightning, player heads, starter kit, night vision, double hearts, no hunger, auto smelt, kill streak messages, final 3 glow and winner fireworks. The main screen also has a Legendaries switch that turns legendary crafting, powers and `/customweapon` on or off.
 

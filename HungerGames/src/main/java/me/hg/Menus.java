@@ -118,6 +118,10 @@ final class Menus implements Listener {
             inv.setItem(22, icon(Material.FILLED_MAP, "Battle royale", "Border, PvP, and nether settings"));
             inv.setItem(24, icon(Material.NETHER_STAR, "Twists", "Choose which random events can happen"));
             inv.setItem(31, icon(Material.CHEST_MINECART, "Extras", "10 more match options"));
+            boolean anonymous = plugin.getConfig().getBoolean("anonymous-mode", false);
+            inv.setItem(39, icon(Material.PLAYER_HEAD, "Anonymous opponents: " + (anonymous ? "ON" : "OFF"),
+                    "Opponents get random player skins", "Teammates see each other normally",
+                    "Requires LibsDisguises and PacketEvents"));
             boolean legendaries = plugin.getConfig().getBoolean("legendaries-enabled");
             inv.setItem(40, icon(legendaries ? Material.LIME_DYE : Material.GRAY_DYE,
                     "Legendaries: " + (legendaries ? "ON" : "OFF"), "Legendary crafting and powers", "Click to toggle"));
@@ -239,9 +243,12 @@ final class Menus implements Listener {
                 default -> SETTINGS_HOME;
             };
             if (page != SETTINGS_HOME) Bukkit.getScheduler().runTask(plugin, () -> openSettings(p, page));
-            else if (e.getSlot() == 40) {
+            else if (e.getSlot() == 39 || e.getSlot() == 40) {
                 if (!idle.getAsBoolean()) p.sendMessage(Component.text("Stop the game first.", NamedTextColor.RED));
-                else toggle(p, h, "legendaries-enabled");
+                else if (e.getSlot() == 39 && !plugin.getConfig().getBoolean("anonymous-mode", false)
+                        && !Bukkit.getPluginManager().isPluginEnabled("LibsDisguises"))
+                    p.sendMessage(Component.text("Install LibsDisguises and PacketEvents first.", NamedTextColor.RED));
+                else toggle(p, h, e.getSlot() == 39 ? "anonymous-mode" : "legendaries-enabled");
             }
             return;
         }

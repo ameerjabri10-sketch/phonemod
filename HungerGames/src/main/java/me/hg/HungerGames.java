@@ -49,6 +49,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     private final MapReset map = new MapReset(() -> state != State.IDLE);
     private final Teams teams = new Teams();
+    private final Anonymous anonymous = new Anonymous(this, teams);
     private boolean glowWarned;
     private final Menus menus = new Menus(this, () -> state == State.IDLE);
 
@@ -133,7 +134,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         Legendary legendary = legendaryRecipe(e.getRecipe());
         if (!brRound() || legendary == null || !(e.getWhoClicked() instanceof Player player)) return;
         if (!craftedLegendaries.record(legendary.name())) return;
-        say(player.getName() + " crafted " + legendary.title
+        say(anonymous.name(player) + " crafted " + legendary.title
                 + "! It cannot be crafted again until the round ends.", NamedTextColor.GOLD);
         sound(Sound.UI_TOAST_CHALLENGE_COMPLETE);
     }
@@ -165,7 +166,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(new SmeltersPickaxe(this), this);
         menus.recipes().registerAll();
         getServer().getPluginManager().registerEvents(new LegendaryEffects(this), this);
-        extras = new Extras(this, p -> state == State.RUNNING && alive.contains(p.getUniqueId()));
+        extras = new Extras(this, p -> state == State.RUNNING && alive.contains(p.getUniqueId()),
+                anonymous::name, anonymous::enabled);
         getServer().getPluginManager().registerEvents(extras, this);
         leaderboard = new Leaderboard(this);
         getCommand("leaderboard").setExecutor(leaderboard);
@@ -359,6 +361,14 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
         while (teamSize > 1 && players.size() <= teamSize) teamSize--; // always at least two teams
 
+        Collections.shuffle(players);
+        teams.fill(players, teamSize);
+        if (!anonymous.start(players)) {
+            teams.teams.clear();
+            fail(sender, "Anonymous mode failed. Check LibsDisguises and the server console.");
+            return;
+        }
+
         WorldBorder border = center.getWorld().getWorldBorder();
         oldBorderSize = border.getSize();
         oldBorderCenter = border.getCenter();
@@ -370,8 +380,6 @@ public final class HungerGames extends JavaPlugin implements Listener {
         }
         netherOpen = false;
 
-        Collections.shuffle(players);
-        teams.fill(players, teamSize);
         if (teamSize > 1)
             players.sort(Comparator.comparingInt(x -> teams.teams.indexOf(teams.of(x.getUniqueId()))));
         teams.refresh();
@@ -551,7 +559,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private void eliminate(Player p) {
         if (!alive.remove(p.getUniqueId())) return;
         sound(Sound.ENTITY_GENERIC_EXPLODE);
-        say(p.getName() + " has fallen. " + alive.size() + " left.", NamedTextColor.GRAY);
+        say(anonymous.name(p) + " has fallen. " + alive.size() + " left.", NamedTextColor.GRAY);
         boolean oneTeamLeft = teamSize > 1 && !alive.isEmpty()
                 && alive.stream().allMatch(id -> teams.same(id, alive.iterator().next()));
         if (alive.size() > 1 && !oneTeamLeft) return;
@@ -570,6 +578,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
 
     private void reset() {
         if (timer != null) timer.cancel();
+        anonymous.clear();
         for (Player a : Bukkit.getOnlinePlayers())
             for (Player b : Bukkit.getOnlinePlayers())
                 if (a != b && teams.same(a.getUniqueId(), b.getUniqueId()))
@@ -709,6 +718,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
         if (state != State.RUNNING) return;
+        if (anonymous.enabled() && alive.contains(e.getEntity().getUniqueId())) e.deathMessage(null);
         Player killer = e.getEntity().getKiller();
         if (alive.contains(e.getEntity().getUniqueId()) && killer != null && killer != e.getEntity()
                 && alive.contains(killer.getUniqueId())
@@ -743,12 +753,22 @@ public final class HungerGames extends JavaPlugin implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
+        if (anonymous.enabled() && alive.contains(p.getUniqueId())) e.quitMessage(null);
         if (!alive.contains(p.getUniqueId())) return;
         for (ItemStack item : p.getInventory().getContents())
             if (item != null) p.getWorld().dropItemNaturally(p.getLocation(), item);
         p.getInventory().clear();
         needsReset.add(p.getUniqueId());
         eliminate(p);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onChat(io.papermc.paper.event.player.AsyncChatEvent e) {
+        Player player = e.getPlayer();
+        String alias = anonymous.name(player);
+        if (!alias.equals(player.getName()))
+            e.renderer((source, sourceDisplayName, message, viewer) ->
+                    Component.text("<" + alias + "> ").append(message));
     }
 
     @EventHandler

@@ -56,7 +56,8 @@ async function open(bot, cmd) {
 }
 async function main() {
   await until('server startup', () => /Done \([0-9.]+s\)!/.test(log), 180000);
-  assert.match(log, /Enabling HungerGames v1\.14/);
+  assert.match(log, /Enabling HungerGames v1\.15/);
+  assert.match(log, /Enabling LibsDisguises/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
   command('op AdminTest');
@@ -104,6 +105,8 @@ async function main() {
     window = await next;
   }
   await click(49);
+  await admin.clickWindow(39, 0, 0);
+  await until('anonymous mode enabled', () => config().includes('anonymous-mode: true'));
   await admin.clickWindow(40, 0, 0);
   await until('legendaries off', () => config().includes('legendaries-enabled: false'));
   await message(admin, '/customweapon give PlayerTest thor', 'turned off');
@@ -179,7 +182,7 @@ async function main() {
   assert.equal(window.slots[0], null, 'Thor should not be craftable twice in the round');
   admin.closeWindow(window);
   command('damage PlayerTest 1000 minecraft:player_attack by AdminTest');
-  await until('winner announced', () => log.includes('PlayerTest has fallen'));
+  await until('winner announced', () => /Player\d+ has fallen/.test(log));
   await sleep(12000); // winner fireworks, then the arena resets
   await until('double hearts removed', () => admin.health === 20);
   command(`execute if block ${web.x} ${web.y} ${web.z} minecraft:cobweb run say Arena web restored`);
