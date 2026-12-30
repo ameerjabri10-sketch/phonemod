@@ -24,6 +24,7 @@ jobs:
           mvn -B package
           java -cp target/classes:target/test-classes me.hg.LegendaryCraftsTest
           java -cp target/classes:target/test-classes me.hg.GearTest
+          java -cp target/classes:target/test-classes me.hg.MatchLengthTest
           cd resourcepack
           zip -qr ../target/HungerGames-textures.zip .
       - name: Test on isolated Paper server

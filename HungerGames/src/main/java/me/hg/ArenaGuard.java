@@ -10,6 +10,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -35,6 +36,7 @@ import java.util.Map;
  */
 final class ArenaGuard implements Listener {
     private final JavaPlugin plugin;
+    private final MapReset map;
 
     private static final long LIFETIME_MS = 30_000;
 
@@ -43,8 +45,9 @@ final class ArenaGuard implements Listener {
 
     private final Map<Block, Temp> temp = new LinkedHashMap<>();
 
-    ArenaGuard(JavaPlugin plugin) {
+    ArenaGuard(JavaPlugin plugin, MapReset map) {
         this.plugin = plugin;
+        this.map = map;
         Bukkit.getScheduler().runTaskTimer(plugin, this::decay, 10L, 10L);
     }
 
@@ -109,6 +112,7 @@ final class ArenaGuard implements Listener {
             return;
         }
         track(b, b.getState(), Material.WATER, System.currentTimeMillis() + LIFETIME_MS);
+        Bukkit.getScheduler().runTask(plugin, () -> clearWebs(b));
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -134,11 +138,24 @@ final class ArenaGuard implements Listener {
         Temp source = temp.get(e.getBlock());
         Block to = e.getToBlock();
         if (source != null && source.placed() == Material.WATER) {
+            Bukkit.getScheduler().runTask(plugin, () -> clearWebs(e.getBlock()));
             // poured water flows, and the flow vanishes together with its source
             if (to.getType().isAir()) track(to, to.getState(), Material.WATER, source.expires());
             else if (inside(to) && to.getType() != Material.WATER) e.setCancelled(true);
         } else if (inside(to)) {
             e.setCancelled(true);
+        }
+
+        private void clearWebs(Block water) {
+            Temp source = temp.get(water);
+            if (source == null || source.placed() != Material.WATER || water.getType() != Material.WATER) return;
+            for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.DOWN}) {
+                Block web = water.getRelative(face);
+                if (!inside(web) || web.getType() != Material.COBWEB) continue;
+                map.save(web);
+                temp.remove(web);
+                web.setType(Material.AIR, true);
+            }
         }
     }
 

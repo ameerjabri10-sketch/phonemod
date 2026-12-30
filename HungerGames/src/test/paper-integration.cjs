@@ -56,7 +56,7 @@ async function open(bot, cmd) {
 }
 async function main() {
   await until('server startup', () => /Done \([0-9.]+s\)!/.test(log), 180000);
-  assert.match(log, /Enabling HungerGames v1\.13/);
+  assert.match(log, /Enabling HungerGames v1\.14/);
   const admin = await join('AdminTest');
   const player = await join('PlayerTest');
   command('op AdminTest');
@@ -121,13 +121,28 @@ async function main() {
   const votes = [admin, player].map(bot => new Promise(resolve => bot.once('windowOpen', resolve)));
   admin.chat('/br start');
   const ballots = await Promise.all(votes);
-  assert.equal(ballots[0].inventoryStart, 36);
+  assert.equal(ballots[0].inventoryStart, 45);
   await admin.clickWindow(33, 0, 0);
   await player.clickWindow(33, 0, 0);
-  await until('gear vote result', () => /Vote result: arena 4.*OP gear/.test(log), 30000);
+  await admin.clickWindow(38, 0, 0);
+  await player.clickWindow(38, 0, 0);
+  await until('gear and length vote result', () => /Vote result: arena 4.*OP gear, Short game/.test(log), 30000);
   await sleep(8000);
   await until('starter kit', () => admin.inventory.items().some(i => i.name === 'bread'));
   await until('double hearts', () => admin.health === 40);
+  const ground = admin.entity.position.floored().offset(1, -1, 0);
+  const water = ground.offset(0, 1, 0);
+  const web = water.offset(1, 0, 0);
+  command(`setblock ${ground.x} ${ground.y} ${ground.z} minecraft:stone`);
+  command(`setblock ${water.x} ${water.y} ${water.z} minecraft:air`);
+  command(`setblock ${web.x} ${web.y} ${web.z} minecraft:cobweb`);
+  command('give AdminTest water_bucket');
+  await until('bucket and web ready', () => admin.inventory.items().some(i => i.name === 'water_bucket')
+    && admin.blockAt(web)?.name === 'cobweb' && admin.blockAt(ground)?.name === 'stone');
+  await admin.equip(admin.inventory.items().find(i => i.name === 'water_bucket'), 'hand');
+  await admin.lookAt(ground.offset(0.5, 1, 0.5));
+  await admin.activateBlock(admin.blockAt(ground));
+  await until('water clears protected web', () => admin.blockAt(web)?.name !== 'cobweb');
   command('clear AdminTest');
   command('give AdminTest diamond 6');
   command('give AdminTest iron_block 2');

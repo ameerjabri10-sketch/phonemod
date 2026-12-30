@@ -9,6 +9,7 @@ import org.bukkit.block.Container;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -58,9 +59,11 @@ public final class HungerGames extends JavaPlugin implements Listener {
     private final Vote vote = new Vote(this);
     private boolean shields = true;
     private int gear = Gear.NORMAL;
+    private MatchLength matchLength = MatchLength.MEDIUM;
     private int teamSize = 1;
     private boolean br, netherOpen;
-    private int brOpeningSeconds() { return Math.max(15, getConfig().getInt("br-opening-seconds", 60)); }
+    private int timed(String key) { return matchLength.scale(getConfig().getInt(key)); }
+    private int brOpeningSeconds() { return matchLength.scale(Math.max(15, getConfig().getInt("br-opening-seconds", 60))); }
 
     private void openVote(CommandSender sender, int fixedMap, boolean royale) {
         if (state != State.IDLE || vote.running()) { fail(sender, "A game or vote is already running."); return; }
@@ -77,6 +80,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         vote.open(fixedMap, maps, getConfig().getInt("team-size"), result -> {
             shields = result.shields();
             gear = result.gear();
+            matchLength = result.length();
             teamSize = result.teamSize();
             br = royale;
             start(sender, result.arena());
@@ -84,8 +88,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
     }
 
     private boolean pvp() {
-        if (!br) return seconds >= getConfig().getInt("grace-seconds");
-        return seconds < brOpeningSeconds() || seconds >= brOpeningSeconds() + getConfig().getInt("br-grace-minutes") * 60;
+        if (!br) return seconds >= timed("grace-seconds");
+        return seconds < brOpeningSeconds() || seconds >= brOpeningSeconds() + matchLength.scale(getConfig().getInt("br-grace-minutes") * 60);
     }
 
     @EventHandler
@@ -155,7 +159,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(map, this);
         getServer().getPluginManager().registerEvents(lobby, this);
-        guard = new ArenaGuard(this);
+        guard = new ArenaGuard(this, map);
         getServer().getPluginManager().registerEvents(guard, this);
         getServer().getPluginManager().registerEvents(menus, this);
         getServer().getPluginManager().registerEvents(new SmeltersPickaxe(this), this);
@@ -402,17 +406,17 @@ public final class HungerGames extends JavaPlugin implements Listener {
                 title("FIGHT!", "Grace period starts in " + brOpeningSeconds() + "s", NamedTextColor.RED);
                 return;
             }
-            title("GO!", "PvP is off for " + getConfig().getInt("grace-seconds") + "s", NamedTextColor.GREEN);
+            title("GO!", "PvP is off for " + timed("grace-seconds") + "s", NamedTextColor.GREEN);
             center.getWorld().getWorldBorder().setSize(Math.max(getConfig().getDouble("border-end"), Cornucopia.PEDESTAL_RADIUS * 2 + 6),
-                    getConfig().getLong("border-shrink-seconds"));
+                    timed("border-shrink-seconds"));
             return;
         }
         seconds++;
-        int every = getConfig().getInt("supply-drop-seconds");
+        int every = timed("supply-drop-seconds");
         if (every > 0 && seconds % every == 0) supplyDrop();
-        int twistEvery = getConfig().getInt("twist-seconds");
+        int twistEvery = timed("twist-seconds");
         if (twistEvery > 0 && seconds % twistEvery == 0 && pvp()
-                && seconds > (br ? brOpeningSeconds() : 60)) twist();
+                && seconds > (br ? brOpeningSeconds() : matchLength.scale(60))) twist();
         if (getConfig().getBoolean("compass") && pvp()) track();
         extras.tick(alivePlayers());
         if (br) royaleTick();
@@ -424,10 +428,10 @@ public final class HungerGames extends JavaPlugin implements Listener {
     }
 
     private void hungerTick() {
-        if (seconds == getConfig().getInt("grace-seconds")) say("Grace period over. PvP is ON!", NamedTextColor.RED);
-        if (seconds == getConfig().getInt("refill-after-seconds")) refill();
+        if (seconds == timed("grace-seconds")) say("Grace period over. PvP is ON!", NamedTextColor.RED);
+        if (seconds == timed("refill-after-seconds")) refill();
         if (getConfig().getBoolean("deathmatch-enabled", true) && !deathmatch
-                && seconds >= getConfig().getInt("border-shrink-seconds")) {
+                && seconds >= timed("border-shrink-seconds")) {
             deathmatch = true;
             int i = 0;
             for (UUID id : alive) {
@@ -440,8 +444,8 @@ public final class HungerGames extends JavaPlugin implements Listener {
     }
 
     private void royaleTick() {
-        int pvpAt = brOpeningSeconds() + getConfig().getInt("br-grace-minutes") * 60;
-        int closeAt = pvpAt + getConfig().getInt("br-nether-minutes") * 60;
+        int pvpAt = brOpeningSeconds() + matchLength.scale(getConfig().getInt("br-grace-minutes") * 60);
+        int closeAt = pvpAt + matchLength.scale(getConfig().getInt("br-nether-minutes") * 60);
         double size = getConfig().getDouble("br-border-size");
         if (seconds == brOpeningSeconds()) title("Grace period", "PvP is off", NamedTextColor.GREEN);
         if (seconds == pvpAt - 60)
@@ -470,7 +474,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
                 if (p != null && !p.getWorld().equals(center.getWorld())) p.teleport(surfaceNearCenter(100));
             }
             center.getWorld().getWorldBorder().setSize(getConfig().getDouble("br-border-end"),
-                    getConfig().getLong("br-shrink-seconds"));
+                    timed("br-shrink-seconds"));
             title("Nether closed", "The border is closing in!", NamedTextColor.RED);
             sound(Sound.ENTITY_WITHER_SPAWN);
         }
@@ -822,13 +826,18 @@ public final class HungerGames extends JavaPlugin implements Listener {
         map.save(block);
         block.setType(Material.CHEST);
         org.bukkit.block.Chest chest = (org.bukkit.block.Chest) block.getState(false);
-        String[] loot = {"DIAMOND_SWORD:1", "DIAMOND_CHESTPLATE:1", "DIAMOND_HELMET:1", "BOW:1", "ARROW:16",
-                "GOLDEN_APPLE:3", "GOLDEN_APPLE:2", "EXPERIENCE_BOTTLE:16", "LAPIS_LAZULI:16",
-                "ENDER_PEARL:2", "COOKED_BEEF:8"};
-        for (int i = 0; i < 5; i++) {
+        String[] equipment = {"DIAMOND_SWORD:1", "DIAMOND_CHESTPLATE:1", "DIAMOND_HELMET:1",
+                "DIAMOND_LEGGINGS:1", "DIAMOND_BOOTS:1"};
+        String[] loot = {"BOW:1", "ARROW:24", "GOLDEN_APPLE:3", "GOLDEN_APPLE:2",
+                "EXPERIENCE_BOTTLE:16", "LAPIS_LAZULI:16", "ENDER_PEARL:2", "COOKED_BEEF:8"};
+        for (int i = 0; i < 7; i++) {
+            if (i < 2) {
+                String[] entry = equipment[random.nextInt(equipment.length)].split(":");
+                chest.getBlockInventory().addItem(gearItem(entry[0], 1));
+                continue;
+            }
             String[] entry = loot[random.nextInt(loot.length)].split(":");
-            chest.getBlockInventory().addItem(
-                    new ItemStack(Material.valueOf(Gear.tier(entry[0], gear)), Integer.parseInt(entry[1])));
+            chest.getBlockInventory().addItem(gearItem(entry[0], Integer.parseInt(entry[1])));
         }
         filled.add(block.getLocation()); // so opening it doesn't replace the loot
         block.getWorld().spawn(block.getLocation().add(0.5, 3, 0.5), org.bukkit.entity.Firework.class);
@@ -851,6 +860,14 @@ public final class HungerGames extends JavaPlugin implements Listener {
             "FLINT_AND_STEEL:1", "OBSIDIAN:5", "DIAMOND:2", "BOOK:2", "LAPIS_LAZULI:16",
             "EXPERIENCE_BOTTLE:16", "GOLDEN_APPLE:2", "GOLDEN_APPLE:3"};
 
+    private ItemStack gearItem(String name, int amount) {
+        Material type = Material.valueOf(Gear.tier(name, gear));
+        ItemStack item = new ItemStack(type, amount);
+        if (gear == 2 && type.name().matches("DIAMOND_(HELMET|CHESTPLATE|LEGGINGS|BOOTS)"))
+            item.addEnchantment(Enchantment.PROTECTION, 1 + random.nextInt(2));
+        return item;
+    }
+
     /** Mostly basic supplies, some good gear and the odd rare find. The cornucopia is a bit richer. */
     private void fill(Inventory inv, boolean good) {
         inv.clear();
@@ -862,7 +879,7 @@ public final class HungerGames extends JavaPlugin implements Listener {
             if (!shields && entry[0].equals("SHIELD")) continue;
             int slot;
             do { slot = random.nextInt(inv.getSize()); } while (inv.getItem(slot) != null);
-            inv.setItem(slot, new ItemStack(Material.valueOf(Gear.tier(entry[0], gear)), Integer.parseInt(entry[1])));
+            inv.setItem(slot, gearItem(entry[0], Integer.parseInt(entry[1])));
         }
     }
 
