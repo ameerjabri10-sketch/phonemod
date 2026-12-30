@@ -141,7 +141,7 @@ async function main() {
     && admin.blockAt(web)?.name === 'cobweb' && admin.blockAt(ground)?.name === 'stone');
   await admin.equip(admin.inventory.items().find(i => i.name === 'water_bucket'), 'hand');
   await admin.lookAt(ground.offset(0.5, 1, 0.5));
-  await admin.activateBlock(admin.blockAt(ground));
+  admin.activateItem();
   await sleep(1000);
   console.log('Water check', { ground: ground.toString(), water: admin.blockAt(water)?.name,
     web: admin.blockAt(web)?.name, held: admin.heldItem?.name });
