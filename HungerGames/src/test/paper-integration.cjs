@@ -132,9 +132,10 @@ async function main() {
   await admin.clickWindow(38, 0, 0);
   await player.clickWindow(38, 0, 0);
   await until('gear and length vote result', () => /Vote result: arena 4.*OP gear, Short game/.test(log), 30000);
+  await sleep(8000);
+  command('tp PlayerTest AdminTest');
   await until('anonymous opponent appears', () => playerInfo.some(packet => JSON.stringify(packet).includes('Player1')
     || JSON.stringify(packet).includes('Player2')));
-  await sleep(8000);
   await until('starter kit', () => admin.inventory.items().some(i => i.name === 'bread'));
   await until('double hearts', () => admin.health === 40);
   const ground = admin.entity.position.floored().offset(1, -1, 0);

@@ -22,6 +22,7 @@ final class Anonymous {
     private final Map<UUID, Object> disguises = new ConcurrentHashMap<>();
     private final Map<UUID, String> aliases = new ConcurrentHashMap<>();
     private Method remove;
+    private Method inUse;
 
     Anonymous(HungerGames plugin, Teams teams) {
         this.plugin = plugin;
@@ -50,8 +51,13 @@ final class Anonymous {
             Method setName = playerType.getMethod("setName", String.class);
             Method hidePlayer = disguiseType.getMethod("setHidePlayer", boolean.class);
             Method keepOnDeath = disguiseType.getMethod("setKeepDisguiseOnPlayerDeath", boolean.class);
-            Method used = disguiseType.getMethod("isDisguiseInUse");
+            inUse = disguiseType.getMethod("isDisguiseInUse");
             remove = disguiseType.getMethod("removeDisguise");
+            Class<?> notifyType = Class.forName("me.libraryaddict.disguise.DisguiseConfig$NotifyBar", true, loader);
+            Object noNotification = java.util.Arrays.stream(notifyType.getEnumConstants())
+                    .filter(value -> value.toString().equals("NONE")).findFirst().orElseThrow();
+            Method notifyBar = disguiseType.getMethod("setNotifyBar", notifyType);
+            Method viewSelf = disguiseType.getMethod("setViewSelfDisguise", boolean.class);
             Method apply = api.getMethod("disguiseIgnorePlayers", Entity.class, disguiseType, Collection.class);
             Method alreadyDisguised = api.getMethod("isDisguised", Entity.class);
             for (Player p : players)
@@ -68,11 +74,13 @@ final class Anonymous {
                 setName.invoke(disguise, alias);
                 hidePlayer.invoke(disguise, true);
                 keepOnDeath.invoke(disguise, true);
+                notifyBar.invoke(disguise, noNotification);
+                viewSelf.invoke(disguise, false);
                 List<Player> excluded = players.stream().filter(p -> p == target
                         || teams.same(p.getUniqueId(), target.getUniqueId())).toList();
                 apply.invoke(null, target, disguise, excluded);
                 disguises.put(target.getUniqueId(), disguise);
-                if (!(boolean) used.invoke(disguise))
+                if (!(boolean) inUse.invoke(disguise))
                     throw new IllegalStateException("Disguise was rejected for " + target.getName());
                 aliases.put(target.getUniqueId(), alias);
             }
@@ -88,7 +96,7 @@ final class Anonymous {
         if (remove != null) {
             for (Object disguise : disguises.values()) {
                 try {
-                    if (!(boolean) remove.invoke(disguise))
+                    if ((boolean) inUse.invoke(disguise) && !(boolean) remove.invoke(disguise))
                         plugin.getLogger().warning("Could not remove an anonymous disguise.");
                 } catch (ReflectiveOperationException ex) {
                     plugin.getLogger().warning("Could not remove an anonymous disguise: " + ex);
