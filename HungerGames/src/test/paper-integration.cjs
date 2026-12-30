@@ -214,6 +214,9 @@ async function main() {
   const enemy = teamBots.find(bot => bot !== admin && bot !== mate);
   assert(mate && enemy, 'team check should identify a teammate and opponent');
   const mateBefore = mate.messages.length, enemyBefore = enemy.messages.length;
+  for (const bot of [mate, enemy]) bot._client.on('player_chat', packet => {
+    if (JSON.stringify(packet).includes('anonymous check')) console.log('CHATPACKET', bot.username, JSON.stringify(packet));
+  });
   admin.chat('anonymous check');
   await until('teammate chat name', () => mate.messages.slice(mateBefore).some(s => s.includes('<AdminTest> anonymous check')));
   await until('opponent chat name', () => enemy.messages.slice(enemyBefore).some(s => /<Player\d+> anonymous check/.test(s)));
