@@ -90,6 +90,12 @@ final class ArenaGuard implements Listener {
         if (temp.remove(e.getBlock()) == null) e.setCancelled(true); // only placed blocks can be broken
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void debugBucket(PlayerBucketEmptyEvent e) {
+        plugin.getLogger().info("Bucket debug cancelled=" + e.isCancelled() + " block=" + e.getBlock()
+                + " clicked=" + e.getBlockClicked());
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void on(BlockPlaceEvent e) {
         if (creativeOp(e.getPlayer())) return;
